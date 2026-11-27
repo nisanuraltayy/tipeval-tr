@@ -1,0 +1,56 @@
+# Experiment G — F + small, cheap LLM
+# PRD §8: each row adds exactly one change to the previous one.
+# Model names stay null until the week-2 model-selection ADR (docs/adr/).
+experiment_id: G
+name: g-small-llm
+description: "Is the quality loss worth the cost saving?"
+
+index:
+  chunking:
+    strategy: heading
+    size_words: 220
+    overlap_words: 40
+    max_words: 400
+  embedding:
+    kind: openai_compatible
+    model: null
+    base_url_env: EMBED_BASE_URL
+    api_key_env: EMBED_API_KEY
+    input_usd_per_mtok: 0.0
+
+retrieval:
+  mode: hybrid
+  top_k: 5
+  candidate_k: 30
+  rrf_k: 60
+  rerank:
+    enabled: true
+    kind: sentence_transformers   # multilingual cross-encoder; install the local-models extra
+    model: null
+
+generation:
+  model:
+    kind: openai_compatible   # OpenAI, OpenRouter, vLLM and Ollama all speak this API
+    vendor: null              # set with the model; ADR-0004 compares it with judge.vendor
+    model: null              # the small, cheap model of row G
+    base_url_env: GEN_SMALL_BASE_URL
+    api_key_env: GEN_SMALL_API_KEY
+    input_usd_per_mtok: 0.0
+    output_usd_per_mtok: 0.0
+  prompt: prompts/answer.v1.md
+
+judge:
+  model:
+    kind: anthropic           # judge comes from a different vendor than generation (ADR-0004)
+    vendor: null
+    model: null
+    base_url_env: JUDGE_BASE_URL
+    api_key_env: JUDGE_API_KEY
+    input_usd_per_mtok: 0.0
+    output_usd_per_mtok: 0.0
+
+eval:
+  split: dev
+  seed: 1234
+  bootstrap_samples: 1000
+  concurrency: 4

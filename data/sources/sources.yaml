@@ -1,0 +1,347 @@
+# Source inventory (FR-1). One entry per document; check with `tipeval sources validate`.
+#
+# Fields (all required):
+#   id          kebab-case, unique; prefixes every chunk id ("<id>#0003")
+#   title       document title
+#   publisher   publishing organisation
+#   url         download location
+#   accessed    download date, ISO format (2026-11-27)
+#   license     SPDX id (e.g. CC-BY-4.0) or free text
+#   permission  open_license | written_permission | unclear | denied
+#               only open_license and written_permission are indexed (PRD §9)
+#   language    language code, e.g. tr
+#   format      pdf | html
+#   file        path of the downloaded copy, relative to data/raw/
+#
+# Example:
+# - id: example-guideline
+#   title: Örnek Bası Yarası Rehberi
+#   publisher: Example Publisher
+#   url: https://example.org/guideline.pdf
+#   accessed: 2026-11-27
+#   license: CC-BY-4.0
+#   permission: open_license
+#   language: tr
+#   format: pdf
+#   file: example-guideline.pdf
+
+# --- Indexable: open licence quoted on the article page, the PDF or the journal policy page.
+# Details and evidence: docs/research/week1-turkish-sources.md
+
+# landing page: https://dergipark.org.tr/tr/pub/aemj/article/1419517
+- id: dergipark-aemj-1419517
+  title: 'Basınç Yarası Önleme Çalışmaları: Güncel Bakış'
+  publisher: Ahi Evran Medical Journal
+  url: https://dergipark.org.tr/tr/download/article-file/3658940
+  accessed: '2026-11-27'
+  license: CC-BY-NC-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-aemj-1419517.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/aktd/article/306004
+- id: dergipark-aktd-306004
+  title: 'Basınç Yaralarını Önleme Kılavuzu: Kanıta Dayalı Uygulamalar'
+  publisher: Arşiv Kaynak Tarama Dergisi
+  url: https://dergipark.org.tr/tr/download/article-file/347950
+  accessed: '2026-11-27'
+  license: CC-BY-NC-ND-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-aktd-306004.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/ausbid/article/1003094
+- id: dergipark-ausbid-1003094
+  title: 'Türkiye''de 2003-2020 Yılları Arasında Basınç Yaralanmasına İlişkin Yapılan Hemşirelik Araştırmalarının İncelenmesi: Sistematik Derleme'
+  publisher: Ankara Sağlık Bilimleri Dergisi
+  url: https://dergipark.org.tr/tr/download/article-file/2003611
+  accessed: '2026-11-27'
+  license: CC-BY-NC-ND-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-ausbid-1003094.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/sbuhemsirelik/article/1707759
+- id: dergipark-sbuhemsirelik-1707759
+  title: Basınç Yaralanmalarında Prediktif Hemşirelik Müdahaleleri
+  publisher: Sağlık Bilimleri Üniversitesi Hemşirelik Dergisi
+  url: https://dergipark.org.tr/tr/download/article-file/4908213
+  accessed: '2026-11-27'
+  license: CC-BY-NC-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-sbuhemsirelik-1707759.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/sabared/article/1458243
+# note: licence stated in the PDF, not on the landing page
+- id: dergipark-sabared-1458243
+  title: 'Basınç Yaralarına Yönelik Yapılan Bakım Paketi Çalışmaları: Kapsam İncelemesi'
+  publisher: Sağlık, Bakım ve Rehabilitasyon Dergisi
+  url: https://dergipark.org.tr/tr/download/article-file/3818873
+  accessed: '2026-11-27'
+  license: CC-BY-NC-ND-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-sabared-1458243.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/yobusbf/article/1110905
+# note: journal-level policy: https://dergipark.org.tr/tr/pub/yobusbf/page/13968 (medium confidence)
+- id: dergipark-yobusbf-1110905
+  title: Basınç Yaralarında Kanıtlarla Güncel Tedavi Yöntemleri
+  publisher: YOBÜ Sağlık Bilimleri Fakültesi Dergisi
+  url: https://dergipark.org.tr/tr/download/article-file/2404936
+  accessed: '2026-11-27'
+  license: CC-BY-NC-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-yobusbf-1110905.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/ybhd/article/754422
+- id: dergipark-ybhd-754422
+  title: Yoğun Bakım Hastalarında Bası Ülseri, Önleme ve Hemşirelik Bakımı
+  publisher: Yoğun Bakım Hemşireliği Dergisi
+  url: https://dergipark.org.tr/tr/download/article-file/1156666
+  accessed: '2026-11-27'
+  license: CC-BY-NC-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-ybhd-754422.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/ybhd/article/278797
+- id: dergipark-ybhd-278797
+  title: Yoğun Bakım Ünitelerindeki Yaşlı Hastalarda Bası Yarası Prevalansı ve Etkileyen Faktörler
+  publisher: Yoğun Bakım Hemşireliği Dergisi
+  url: https://dergipark.org.tr/tr/download/article-file/260163
+  accessed: '2026-11-27'
+  license: CC-BY-NC-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-ybhd-278797.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/tjfmpc/article/1489253
+- id: dergipark-tjfmpc-1489253
+  title: Basınç Yarası Olan Evde Sağlık Hastalarının Bakım Verenlerinin Bakım Yükü ve Basınç Yarası Hakkındaki Farkındalıklarının Değerlendirilmesi
+  publisher: Turkish Journal of Family Medicine and Primary Care
+  url: https://dergipark.org.tr/tr/download/article-file/3952853
+  accessed: '2026-11-27'
+  license: CC-BY-NC-ND-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-tjfmpc-1489253.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/sabared/article/1398684
+# note: licence version not stated
+- id: dergipark-sabared-1398684
+  title: Evde Bakımda Kronik Yara Bakımı Verenlerin Özellikleri ve Kronik Yara Bakımında Kullandığı Yöntemlerin Belirlenmesi
+  publisher: Sağlık, Bakım ve Rehabilitasyon Dergisi
+  url: https://dergipark.org.tr/tr/download/article-file/3571457
+  accessed: '2026-11-27'
+  license: CC-BY-NC-ND
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-sabared-1398684.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/balikesirsbd/article/507883
+- id: dergipark-balikesirsbd-507883
+  title: Kronik Hastalıklarda Yara Bakımı
+  publisher: Balıkesir Sağlık Bilimleri Dergisi
+  url: https://dergipark.org.tr/tr/download/article-file/798085
+  accessed: '2026-11-27'
+  license: CC-BY-NC-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-balikesirsbd-507883.pdf
+
+# landing page: https://doi.org/10.5336/nurses.2021-81718
+- id: turkiyeklinikleri-nurses-2021-81718
+  title: Yoğun Bakım Hemşirelerinin Basınç Yaralarının Önlenmesine Yönelik Bilgi ve Tutumları
+  publisher: Türkiye Klinikleri Hemşirelik Bilimleri Dergisi
+  url: https://openaccess.izu.edu.tr/server/api/core/bitstreams/8953c709-1c5f-4882-b20f-ebe5465b2077/content
+  accessed: '2026-11-27'
+  license: CC-BY-NC-ND-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: turkiyeklinikleri-nurses-2021-81718.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/deuhfed/article/909285
+- id: dergipark-deuhfed-909285
+  title: Ameliyathane Kaynaklı Basınç Yaraları Önlenebilir mi?
+  publisher: Dokuz Eylül Üniversitesi Hemşirelik Fakültesi Elektronik Dergisi
+  url: https://dergipark.org.tr/tr/download/article-file/1683088
+  accessed: '2026-11-27'
+  license: CC-BY-NC-ND-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-deuhfed-909285.pdf
+
+# landing page: https://dergipark.org.tr/tr/pub/kjhs/article/1013181
+# note: page links both BY-NC and BY-NC-ND; the stricter one is used (medium confidence)
+- id: dergipark-kjhs-1013181
+  title: 'Bir Eğitim ve Araştırma Hastanesindeki Basınç Yarası Prevalansı ve Risk Faktörlerinin Belirlenmesi: Nokta Prevalans Çalışması'
+  publisher: Karya Journal of Health Science
+  url: https://dergipark.org.tr/tr/download/article-file/2040255
+  accessed: '2026-11-27'
+  license: CC-BY-NC-ND-4.0
+  permission: open_license
+  language: tr
+  format: pdf
+  file: dergipark-kjhs-1013181.pdf
+
+- id: trwiki-yatak-yarasi
+  title: Yatak yarası
+  publisher: Türkçe Vikipedi (Wikipedia contributors)
+  url: https://tr.wikipedia.org/wiki/Yatak_yaras%C4%B1
+  accessed: '2026-11-27'
+  license: CC-BY-SA-4.0
+  permission: open_license
+  language: tr
+  format: html
+  file: wikipedia-tr-yatak-yarasi.html
+
+
+# --- Not indexable yet: no licence found or all rights reserved (written-permission candidates).
+
+# note: ask the journal whether its licence covers the 2019 issue; high caregiver relevance
+- id: dergipark-tjfmpc-789224
+  title: Evde Sağlık Hizmetinde Yatağa Bağımlı Hastalara ve Bakım Verenlere Verilen Eğitimin Etkisi
+  publisher: Turkish Journal of Family Medicine and Primary Care
+  url: https://dergipark.org.tr/tr/download/article-file/789224
+  accessed: '2026-11-27'
+  license: journal now CC BY-NC-ND 4.0; no statement in the 2019 PDF
+  permission: unclear
+  language: tr
+  format: pdf
+  file: dergipark-tjfmpc-789224.pdf
+
+# note: highest-priority written-permission request: caregiver-facing booklet
+- id: akdeniz-hastane-yatak-yarasi-kitapcigi
+  title: Yatak (bası) Yarası Bilgilendirme Kitapçığı
+  publisher: Akdeniz Üniversitesi Hastanesi
+  url: https://webis.akdeniz.edu.tr/uploads/1162/content/Bilgilendirme%20Kitap%C3%A7%C4%B1klar%C4%B1/c407c7c3-43f7-4270-a73a-f76507d78ec6%20(2).pdf
+  accessed: '2026-11-27'
+  license: no licence; site footer © 2022 Akdeniz Üniversitesi
+  permission: unclear
+  language: tr
+  format: pdf
+  file: akdeniz-hastane-yatak-yarasi-kitapcigi.pdf
+
+# note: highest-priority written-permission request: full prevention and care guideline in Turkish
+- id: epuap-qrg-2019-tr
+  title: 'Basınç Ülserlerinin/Yaralarının Önlenmesi ve Tedavisi: Hızlı Başvuru Kılavuzu (Türkçe)'
+  publisher: EPUAP / NPIAP / PPPIA
+  url: https://www.epuap.org/wp-content/uploads/2021/01/qrg-2019-turkish.pdf
+  accessed: '2026-11-27'
+  license: no open licence found
+  permission: unclear
+  language: tr
+  format: pdf
+  file: epuap-qrg-2019-tr.pdf
+
+# note: written-permission candidate: plain-language prevention and warning signs
+- id: yarabakimidernegi-basi-yarasi
+  title: Bası Yarası
+  publisher: Yara Bakımı ve Doku Onarımı Derneği
+  url: https://yarabakimidernegi.org.tr/basi-yarasi/
+  accessed: '2026-11-27'
+  license: All rights reserved
+  permission: unclear
+  language: tr
+  format: html
+  file: yarabakimidernegi-basi-yarasi.html
+
+# note: written-permission candidate: caregiver education
+- id: tofd-basi-yarasi
+  title: Bası Yarası
+  publisher: Türkiye Omurilik Felçlileri Derneği
+  url: https://tofd.org.tr/basi-yarasi/
+  accessed: '2026-11-27'
+  license: Tüm hakları saklıdır
+  permission: unclear
+  language: tr
+  format: html
+  file: tofd-basi-yarasi.html
+
+# note: written-permission candidate
+- id: ksu-basi-yarasi-bakim-talimati
+  title: Bası Yarası Bakım Talimatı
+  publisher: Kahramanmaraş Sütçü İmam Üniversitesi
+  url: https://www.ksu.edu.tr/depo/belgeler/HB.TL.004%20BASI%20YARASI%20BAKIM%20TAL%C4%B0MATI_1711101038521863.pdf
+  accessed: '2026-11-27'
+  license: no licence statement
+  permission: unclear
+  language: tr
+  format: pdf
+  file: ksu-basi-yarasi-bakim-talimati.pdf
+
+# note: written-permission candidate
+- id: uludag-basi-yarasi
+  title: Bası yarası (Dekübit Ülseri)
+  publisher: Uludağ Üniversitesi Tıp Fakültesi
+  url: https://sakur.uludag.edu.tr/dosya/FR-HYE-04-310-01.pdf
+  accessed: '2026-11-27'
+  license: no licence statement
+  permission: unclear
+  language: tr
+  format: pdf
+  file: uludag-basi-yarasi.pdf
+
+# note: ask the journal; palliative home-care relevance
+- id: dergipark-ktah-487567
+  title: Palyatif Bakım ve Bası Yarası
+  publisher: Klinik Tıp Aile Hekimliği
+  url: https://dergipark.org.tr/tr/pub/ktah/article/487567
+  accessed: '2026-11-27'
+  license: open access; no CC licence found
+  permission: unclear
+  language: tr
+  format: pdf
+  file: dergipark-ktah-487567.pdf
+
+# note: ask the journal; home-care relevance
+- id: dergipark-ktd-286610
+  title: Evde Bakım Hastalarında Bası Yaraları ve Hastaların Demografik Özellikleri
+  publisher: Konuralp Tıp Dergisi
+  url: https://dergipark.org.tr/tr/download/article-file/269359
+  accessed: '2026-11-27'
+  license: open access; no CC licence found
+  permission: unclear
+  language: tr
+  format: pdf
+  file: dergipark-ktd-286610.pdf
+
+# note: needs WHO permission; only Turkish material on seated pressure injury
+- id: who-wheelchair-reference-manual-tr
+  title: Tekerlekli Sandalye – Referans El Kitabı
+  publisher: World Health Organization
+  url: https://iris.who.int/bitstream/10665/78236/40/9789241503471_reference_manual_tur.pdf
+  accessed: '2026-11-27'
+  license: pre-2017 WHO publication; not under CC BY-NC-SA 3.0 IGO
+  permission: unclear
+  language: tr
+  format: pdf
+  file: who-wheelchair-reference-manual-tr.pdf
+
+# note: needs WHO permission
+- id: who-wheelchair-trainers-manual-tr
+  title: Tekerlekli Sandalye – Eğitici El Kitabı
+  publisher: World Health Organization
+  url: https://iris.who.int/bitstream/10665/78236/38/9789241503471_trainers_manual_tur.pdf
+  accessed: '2026-11-27'
+  license: pre-2017 WHO publication; not under CC BY-NC-SA 3.0 IGO
+  permission: unclear
+  language: tr
+  format: pdf
+  file: who-wheelchair-trainers-manual-tr.pdf

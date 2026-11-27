@@ -1,0 +1,27 @@
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+dist/
+build/
+
+# Secrets
+.env
+
+# Local caches and run outputs (runs worth keeping are copied to reports/)
+.cache/
+runs/
+
+# Source documents: licensed third-party files are not redistributed;
+# data/sources/sources.yaml records where each one comes from.
+data/raw/*
+!data/raw/.gitkeep
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

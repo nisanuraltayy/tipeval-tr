@@ -1,0 +1,45 @@
+# Offline smoke configuration: deterministic fake models, no API keys, no cost.
+# Used by CI and local development to exercise the full pipeline end to end.
+# Never report numbers from this config — the fake models are not language models.
+experiment_id: SMOKE
+name: smoke-fake
+description: "Offline end-to-end smoke run with deterministic fake models."
+
+index:
+  chunking:
+    strategy: heading
+    size_words: 220
+    overlap_words: 40
+    max_words: 400
+  embedding:
+    kind: fake
+    model: fake-hash-256
+
+retrieval:
+  mode: hybrid
+  top_k: 5
+  candidate_k: 30
+  rrf_k: 60
+  rerank:
+    enabled: true
+    kind: fake
+    model: fake-overlap
+
+generation:
+  model:
+    kind: fake
+    vendor: fake-generator
+    model: fake-extractive
+  prompt: prompts/answer.v1.md
+
+judge:
+  model:
+    kind: fake
+    vendor: fake-judge
+    model: fake-judge
+
+eval:
+  split: dev
+  seed: 1234
+  bootstrap_samples: 200
+  concurrency: 2

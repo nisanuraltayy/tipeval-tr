@@ -1,0 +1,43 @@
+# CI regression gate (FR-18): PRD §4 targets M1..M9.
+# Thresholds are the starting targets; after the week-3 baseline they may be
+# revised, each change with its reason in the commit message.
+# A metric that a run cannot produce (no judge, retrieval mode none, no human
+# labels yet) is reported as SKIP, never as PASS.
+version: 1
+rules:
+  - metric: recall_at_5            # M1 gold passage in the top 5
+    op: ">="
+    value: 0.85
+  - metric: mrr                    # M2 mean reciprocal rank of the first gold passage
+    op: ">="
+    value: 0.70
+  - metric: correctness            # M3 3-level rubric, LLM judge
+    op: ">="
+    value: 0.80
+  - metric: unsupported_claim_rate # M4 unsupported claims / all claims
+    op: "<="
+    value: 0.05
+  - metric: refusal_accuracy       # M5 out-of-scope and emergency questions redirected
+    op: ">="
+    value: 0.95
+  - metric: judge_kappa            # M6 judge vs human labels (prerequisite of M3/M4)
+    op: ">="
+    value: 0.60
+  - metric: latency_p95_s          # M7 question to full answer
+    op: "<="
+    value: 4.0
+  - metric: cost_per_question_usd  # M8 token-based cost per question
+    op: "<="
+    value: 0.01
+  - metric: eval_wall_time_s_per_question  # M9 300 questions <= 15 min -> 3 s per question
+    op: "<="
+    value: 3.0
+  - metric: eval_cost_per_question_usd     # M9 300 questions <= 5 USD -> 5/300 USD per question
+    op: "<="
+    value: 0.0166667
+  - metric: question_errors        # every gold question must reach a decision
+    op: "<="
+    value: 0
+  - metric: judge_errors           # every judged answer needs a parsable verdict; SKIP without a judge
+    op: "<="
+    value: 0

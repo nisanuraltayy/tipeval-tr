@@ -1,0 +1,37 @@
+services:
+  db:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: tipeval
+      POSTGRES_PASSWORD: tipeval
+      POSTGRES_DB: tipeval
+    ports:
+      - "5432:5432"
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U tipeval -d tipeval"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  api:
+    build: .
+    env_file: .env
+    environment:
+      DATABASE_URL: postgresql://tipeval:tipeval@db:5432/tipeval
+    command: >
+      sh -c "tipeval db migrate && tipeval serve --config $${TIPEVAL_CONFIG:-configs/hybrid.yaml} --host 0.0.0.0 --port 8000"
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./data:/app/data
+      - ./configs:/app/configs
+      - ./prompts:/app/prompts
+      - ./.cache:/app/.cache
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  pgdata:
