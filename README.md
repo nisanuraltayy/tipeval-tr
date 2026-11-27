@@ -81,7 +81,32 @@ Model and embedding names are `null` on purpose until the week-2 model-selection
 
 ## Dataset
 
-300 hand-verified Turkish questions (60 dev, 240 test), written in the language of a family caregiver. The test set is never used for tuning. Schema and process: [data/dataset/README.md](data/dataset/README.md). Every indexed source and its license is listed in [data/sources/sources.yaml](data/sources/sources.yaml); sources without a clear license or written permission are excluded.
+300 hand-verified Turkish questions (60 dev, 240 test), written in the language of a family caregiver. The test set is never used for tuning. Schema and process: [data/dataset/README.md](data/dataset/README.md). Every indexed source and its license is listed in [data/sources/sources.yaml](data/sources/sources.yaml); sources without a clear license or written permission are excluded. The source survey is in [docs/research/week1-turkish-sources.md](docs/research/week1-turkish-sources.md).
+
+### How it relates to existing Turkish medical QA data
+
+Turkish medical QA data is not scarce in volume:
+
+- large native patient–doctor collections (167k pairs from DoktorSitesi);
+- specialty-exam question sets (TUS, TR-MMLU, dermatology board);
+- instruction-tuning sets;
+- MedTurkQuAD, an extractive QA set with context paragraphs (8,200 pairs).
+
+Most multilingual medical benchmarks (MMedBench, MedExpQA, XMedBench, MMLU-ProX) include no Turkish. Global-MMLU has a community-translated Turkish version.
+
+What we did not find is a public Turkish set built for **evaluating a RAG system the way a caregiver uses it**. TıpEval-TR targets that gap, with:
+
+- caregiver-language questions;
+- gold supporting passages from openly licensed documents;
+- out-of-scope, emergency and false-premise questions that test refusal;
+- partial review by a health professional.
+
+The closest prior work:
+
+- MedTurkQuAD: general diseases, extractive, no refusal cases;
+- a 2026 study that scores retrieval over Turkish hospital articles, without a published test split.
+
+Details and sources: [docs/research/week1-turkish-medical-qa-datasets.md](docs/research/week1-turkish-medical-qa-datasets.md).
 
 ## Development
 
