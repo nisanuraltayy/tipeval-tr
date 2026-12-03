@@ -1,0 +1,80 @@
+{
+  "pilot": "week-2 local (ADR-0005 §6)",
+  "questions_file": "data/pilot/questions.jsonl",
+  "n_questions": 40,
+  "n_chunks": 365,
+  "chunking": "fixed 220/40",
+  "candidate_k": 30,
+  "rrf_k": 60,
+  "device": "mps",
+  "machine": "arm64 macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "scores": [
+    {
+      "arm": "bm25",
+      "n": 40,
+      "recall_at_5": {
+        "value": 0.375,
+        "ci_low": 0.225,
+        "ci_high": 0.525,
+        "n": 40
+      },
+      "mrr": {
+        "value": 0.19865619746598007,
+        "ci_low": 0.13011076604554866,
+        "ci_high": 0.2895535714285714,
+        "n": 40
+      },
+      "recall_at_candidates": 0.625
+    },
+    {
+      "arm": "dense:qwen3-4b",
+      "n": 40,
+      "recall_at_5": {
+        "value": 0.55,
+        "ci_low": 0.4,
+        "ci_high": 0.7,
+        "n": 40
+      },
+      "mrr": {
+        "value": 0.3611179046184767,
+        "ci_low": 0.2522696059872833,
+        "ci_high": 0.490721775406558,
+        "n": 40
+      },
+      "recall_at_candidates": 0.875
+    },
+    {
+      "arm": "hybrid:qwen3-4b",
+      "n": 40,
+      "recall_at_5": {
+        "value": 0.5,
+        "ci_low": 0.35,
+        "ci_high": 0.65,
+        "n": 40
+      },
+      "mrr": {
+        "value": 0.38467016969958145,
+        "ci_low": 0.26579032405502995,
+        "ci_high": 0.5125438205585264,
+        "n": 40
+      },
+      "recall_at_candidates": 0.825
+    }
+  ],
+  "embedders": {
+    "qwen3-4b": {
+      "model_id": "Qwen/Qwen3-Embedding-4B",
+      "dtype": "bfloat16",
+      "dimension": 2560,
+      "max_seq_length": 40960,
+      "load_s": 5.18,
+      "index_s": 298.51,
+      "query_latency": {
+        "p50_s": 0.1059,
+        "p95_s": 0.1552,
+        "max_s": 0.1703
+      }
+    }
+  },
+  "rerankers": []
+}

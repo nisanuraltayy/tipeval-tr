@@ -38,6 +38,14 @@ class ChatModelSpec(_Strict):
     input_usd_per_mtok: float = 0.0
     output_usd_per_mtok: float = 0.0
     max_output_tokens: int = 512
+    # ADR-0005: reasoning models take an effort level ("none", "minimal", "low", ...).
+    reasoning_effort: str | None = None
+    # ADR-0002 as amended by ADR-0005: models that ignore or reject sampling
+    # parameters (Gemini 3.6+, current Claude) get no temperature at all.
+    send_temperature: bool = True
+    # Free-tier limits (ADR-0005); the adapter paces its calls to stay under them.
+    requests_per_minute: int | None = Field(default=None, gt=0)
+    tokens_per_minute: int | None = Field(default=None, gt=0)
 
 
 class EmbeddingSpec(_Strict):
@@ -48,6 +56,11 @@ class EmbeddingSpec(_Strict):
     base_url_env: str = "OPENAI_BASE_URL"
     api_key_env: str = "OPENAI_API_KEY"
     input_usd_per_mtok: float = 0.0
+    batch_size: int = Field(default=128, gt=0)
+    # Free-tier limits (ADR-0005). Gemini counts every text of a batch as one
+    # request, so the limit is in texts, not HTTP requests.
+    texts_per_minute: int | None = Field(default=None, gt=0)
+    tokens_per_minute: int | None = Field(default=None, gt=0)
 
 
 class ChunkingSpec(_Strict):
@@ -78,6 +91,8 @@ class RerankSpec(_Strict):
     enabled: bool = False
     kind: Literal["sentence_transformers", "fake"] = "sentence_transformers"
     model: str | None = None
+    # A 220-word Turkish chunk is about 350-600 tokens; the library default may cut it.
+    max_length: int = Field(default=512, gt=0)
 
 
 class RetrievalSpec(_Strict):

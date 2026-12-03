@@ -17,7 +17,12 @@ eval pipeline    gold set → query pipeline (same function the demo serves) →
 ```
 
 - No orchestration or eval framework ([ADR-0001](docs/adr/0001-no-orchestration-framework.md)). Every metric is computed in `src/tipeval/eval/metrics.py`.
-- Every LLM call runs at temperature 0 from versioned prompt files ([ADR-0002](docs/adr/0002-deterministic-llm-calls.md)) and is cached by request digest ([ADR-0003](docs/adr/0003-llm-response-cache.md)).
+- Every LLM call that accepts it runs at temperature 0, uses versioned prompt files ([ADR-0002](docs/adr/0002-deterministic-llm-calls.md)), and is cached by request digest ([ADR-0003](docs/adr/0003-llm-response-cache.md)).
+- Models are chosen in [ADR-0005](docs/adr/0005-model-and-embedding-selection.md), and every API runs on a free tier:
+  - generation: `gpt-oss-120b` and `gpt-oss-20b` on Groq;
+  - judge: `gemini-3.5-flash-lite`;
+  - embedding: `bge-m3`, local;
+  - reranker: `bge-reranker-v2-m3`, local.
 - The judge model comes from a different vendor than the generation model ([ADR-0004](docs/adr/0004-judge-from-different-vendor.md)).
 
 ## Quick start
@@ -26,7 +31,7 @@ Requirements: Python 3.12+, [uv](https://docs.astral.sh/uv/), Docker.
 
 ```bash
 uv sync
-cp .env.example .env              # fill in API keys once models are chosen
+cp .env.example .env              # add a free Groq key and a free Google AI Studio key
 docker compose up -d db           # Postgres 16 + pgvector
 uv run tipeval db migrate
 uv run tipeval sources validate   # checks data/sources/sources.yaml against data/raw/
@@ -76,8 +81,9 @@ M6 is a prerequisite: until the judge agrees with human labels, M3 and M4 are wi
 | `configs/e-hybrid-rerank.yaml` | E | + multilingual cross-encoder reranker |
 | `configs/f-heading-chunks.yaml` | F | + heading-based chunking |
 | `configs/g-small-llm.yaml` | G | + small, cheap generation model |
+| `configs/b-dense-gemini.yaml` | B-gemini | row B with the API embedding model (`gemini-embedding-001`) instead of `bge-m3` |
 
-Model and embedding names are `null` on purpose until the week-2 model-selection ADR. `configs/smoke-fake.yaml` runs the whole pipeline offline with deterministic fake models.
+Model choices and the pilot behind them are in [ADR-0005](docs/adr/0005-model-and-embedding-selection.md). `configs/smoke-fake.yaml` runs the whole pipeline offline with deterministic fake models.
 
 ## Dataset
 

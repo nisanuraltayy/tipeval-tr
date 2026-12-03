@@ -1,6 +1,6 @@
 # Experiment F — E + heading-based chunking
 # PRD §8: each row adds exactly one change to the previous one.
-# Model names stay null until the week-2 model-selection ADR (docs/adr/).
+# Models: ADR-0005 (docs/adr/0005-model-and-embedding-selection.md).
 experiment_id: F
 name: f-heading-chunks
 description: "Does keeping document structure matter?"
@@ -12,45 +12,48 @@ index:
     overlap_words: 40
     max_words: 400
   embedding:
-    kind: openai_compatible
-    model: null
-    base_url_env: EMBED_BASE_URL
-    api_key_env: EMBED_API_KEY
-    input_usd_per_mtok: 0.0
+    kind: sentence_transformers   # local and free; install the local-models extra (ADR-0005)
+    model: BAAI/bge-m3
 
 retrieval:
   mode: hybrid
   top_k: 5
-  candidate_k: 30
+  candidate_k: 15                # reranker p95 0.91 s on 15 candidates (ADR-0005)
   rrf_k: 60
   rerank:
     enabled: true
     kind: sentence_transformers   # multilingual cross-encoder; install the local-models extra
-    model: null
+    model: BAAI/bge-reranker-v2-m3
+    max_length: 512
 
 generation:
   model:
-    kind: openai_compatible   # OpenAI, OpenRouter, vLLM and Ollama all speak this API
-    vendor: null              # set with the model; ADR-0004 compares it with judge.vendor
-    model: null
+    kind: openai_compatible   # Groq free plan (ADR-0005)
+    vendor: openai            # ADR-0004 compares it with judge.vendor
+    model: openai/gpt-oss-120b
     base_url_env: GEN_BASE_URL
     api_key_env: GEN_API_KEY
-    input_usd_per_mtok: 0.0
-    output_usd_per_mtok: 0.0
+    input_usd_per_mtok: 0.15  # notional list price for M8; the free plan costs nothing
+    output_usd_per_mtok: 0.75
+    reasoning_effort: low     # gpt-oss has no "none" level
+    requests_per_minute: 30
+    tokens_per_minute: 8000   # Groq free plan
   prompt: prompts/answer.v1.md
 
 judge:
   model:
-    kind: anthropic           # judge comes from a different vendor than generation (ADR-0004)
-    vendor: null
-    model: null
+    kind: openai_compatible   # Gemini API free tier; a different vendor than generation (ADR-0004)
+    vendor: google
+    model: gemini-3.5-flash-lite
     base_url_env: JUDGE_BASE_URL
     api_key_env: JUDGE_API_KEY
-    input_usd_per_mtok: 0.0
-    output_usd_per_mtok: 0.0
+    input_usd_per_mtok: 0.30  # notional list price for M8; the free tier costs nothing
+    output_usd_per_mtok: 2.50
+    reasoning_effort: minimal
+    send_temperature: false   # Gemini 3 models: keep sampling at defaults (ADR-0002 amendment)
 
 eval:
   split: dev
   seed: 1234
   bootstrap_samples: 1000
-  concurrency: 4
+  concurrency: 1                # Groq free plan: 8,000 tokens per minute

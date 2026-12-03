@@ -11,10 +11,16 @@ import httpx
 
 from tipeval.config import ChatModelSpec, EmbeddingSpec, require_model
 from tipeval.llm._http import ProviderError, cost_usd, make_client, post_json, require_env
+from tipeval.llm.ratelimit import RateLimiter, estimate_tokens
 from tipeval.types import Completion, Usage
 
 PROVIDER = "openai_compatible"
-EMBED_BATCH_SIZE = 128
+
+
+def _limiter(requests_per_minute: int | None, tokens_per_minute: int | None) -> RateLimiter | None:
+    if requests_per_minute is None and tokens_per_minute is None:
+        return None
+    return RateLimiter(requests_per_minute=requests_per_minute, tokens_per_minute=tokens_per_minute)
 
 
 def _headers(api_key: str) -> dict[str, str]:
@@ -38,6 +44,7 @@ class OpenAICompatibleChatModel:
         *,
         client: httpx.Client | None = None,
         sleep: Callable[[float], None] = time.sleep,
+        limiter: RateLimiter | None = None,
     ) -> None:
         """Create the adapter.
 
@@ -45,6 +52,7 @@ class OpenAICompatibleChatModel:
             spec: Chat model spec; ``model`` must be set.
             client: httpx client (tests pass one with a ``MockTransport``).
             sleep: Retry sleep function.
+            limiter: Rate limiter; by default built from the spec's per-minute limits.
 
         Raises:
             ValueError: Model name or base URL is missing.
@@ -55,18 +63,37 @@ class OpenAICompatibleChatModel:
         self._spec = spec
         self._client = client or make_client()
         self._sleep = sleep
+        self.limiter = limiter or _limiter(spec.requests_per_minute, spec.tokens_per_minute)
+
+    @property
+    def request_params(self) -> dict[str, Any]:
+        """Sampling and reasoning settings sent with every call (part of the cache key).
+
+        Temperature is 0 (ADR-0002) unless the spec turns it off for models that
+        ignore or reject it (ADR-0005).
+        """
+        params: dict[str, Any] = {}
+        if self._spec.send_temperature:
+            params["temperature"] = 0.0
+        if self._spec.reasoning_effort is not None:
+            params["reasoning_effort"] = self._spec.reasoning_effort
+        return params
 
     def complete(self, system: str, user: str, *, max_output_tokens: int) -> Completion:
-        """Run one chat completion at temperature 0."""
+        """Run one chat completion with the spec's sampling and reasoning settings."""
         payload: dict[str, Any] = {
             "model": self.model,
             "messages": [
                 {"role": "system", "content": system},
                 {"role": "user", "content": user},
             ],
-            "temperature": 0.0,
+            **self.request_params,
             "max_tokens": max_output_tokens,
         }
+        ticket = None
+        if self.limiter is not None:
+            estimate = estimate_tokens(system + user) + max_output_tokens
+            ticket = self.limiter.acquire(tokens=estimate)
         body = post_json(
             self._client,
             f"{self.endpoint}/chat/completions",
@@ -83,6 +110,9 @@ class OpenAICompatibleChatModel:
         usage = body.get("usage") or {}
         input_tokens = int(usage.get("prompt_tokens", 0))
         output_tokens = int(usage.get("completion_tokens", 0))
+        if self.limiter is not None and ticket is not None and usage:
+            total = int(usage.get("total_tokens", input_tokens + output_tokens))
+            self.limiter.settle(ticket, actual_tokens=total)
         return Completion(
             text=text,
             provider=self.provider,
@@ -111,7 +141,8 @@ class OpenAICompatibleEmbedder:
         *,
         client: httpx.Client | None = None,
         sleep: Callable[[float], None] = time.sleep,
-        batch_size: int = EMBED_BATCH_SIZE,
+        batch_size: int | None = None,
+        limiter: RateLimiter | None = None,
     ) -> None:
         """Create the adapter.
 
@@ -119,7 +150,9 @@ class OpenAICompatibleEmbedder:
             spec: Embedding spec; ``model`` must be set.
             client: httpx client (tests pass one with a ``MockTransport``).
             sleep: Retry sleep function.
-            batch_size: Texts per request.
+            batch_size: Texts per request; defaults to ``spec.batch_size``.
+            limiter: Rate limiter; by default built from the spec's per-minute limits,
+                counting every text as one request (as the Gemini free tier does).
 
         Raises:
             ValueError: Model name or base URL is missing.
@@ -130,7 +163,8 @@ class OpenAICompatibleEmbedder:
         self._spec = spec
         self._client = client or make_client()
         self._sleep = sleep
-        self._batch_size = batch_size
+        self._batch_size = batch_size or spec.batch_size
+        self.limiter = limiter or _limiter(spec.texts_per_minute, spec.tokens_per_minute)
 
     def embed(self, texts: Sequence[str]) -> tuple[list[list[float]], Usage]:
         """Embed texts in batches, preserving input order."""
@@ -138,6 +172,10 @@ class OpenAICompatibleEmbedder:
         tokens = 0
         for start in range(0, len(texts), self._batch_size):
             batch = list(texts[start : start + self._batch_size])
+            if self.limiter is not None:
+                self.limiter.acquire(
+                    requests=len(batch), tokens=sum(estimate_tokens(t) for t in batch)
+                )
             body = post_json(
                 self._client,
                 f"{self.endpoint}/embeddings",

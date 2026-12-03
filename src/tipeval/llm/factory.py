@@ -65,7 +65,9 @@ def make_reranker(spec: RerankSpec) -> Reranker:
         ValueError: Model name missing for the cross-encoder.
     """
     if spec.kind == "sentence_transformers":
-        return CrossEncoderReranker(require_model(spec.model, "Reranker"))
+        return CrossEncoderReranker(
+            require_model(spec.model, "Reranker"), max_length=spec.max_length
+        )
     if spec.kind == "fake":
         return FakeReranker(spec)
     raise ValueError(f"unknown reranker kind: {spec.kind}")  # pragma: no cover

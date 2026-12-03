@@ -194,7 +194,7 @@ def run_reranker(
         "model_id": arm.model_id,
         "device": device,
         "max_length": MAX_RERANK_LENGTH,
-        "pairs_per_query": CANDIDATE_K,
+        "pairs_per_query": len(next(iter(candidates.values()))),
         "load_s": round(load_s, 2),
         "latency": _latency(seconds),
     }
@@ -221,7 +221,7 @@ def render(result: dict[str, Any]) -> str:
         f"Pilot: {result['n_questions']} questions, {result['n_chunks']} chunks, "
         f"device {result['device']}",
         "",
-        "| Arm | recall@5 [95% CI] | MRR [95% CI] | recall@30 |",
+        f"| Arm | recall@5 [95% CI] | MRR [95% CI] | recall@{result['candidate_k']} |",
         "|---|---|---|---|",
     ]
     lines += [
@@ -236,7 +236,11 @@ def render(result: dict[str, Any]) -> str:
             f"| {name} ({meta['dimension']}d, {meta['dtype']}) | {meta['load_s']} | "
             f"{meta['index_s']} | {lat['p50_s']} / {lat['p95_s']} |"
         )
-    lines += ["", "| Reranker | device | rerank 30 pairs p50 / p95 / max s |", "|---|---|---|"]
+    lines += [
+        "",
+        f"| Reranker | device | rerank {result['candidate_k']} pairs p50 / p95 / max s |",
+        "|---|---|---|",
+    ]
     for meta in result["rerankers"]:
         lat = meta["latency"]
         lines.append(
@@ -256,6 +260,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--rerankers", default=",".join(RERANKERS))
     parser.add_argument("--rerank-devices", default="mps,cpu")
     parser.add_argument("--hybrid-base", default="bge-m3")
+    parser.add_argument("--candidate-k", type=int, default=CANDIDATE_K)
     parser.add_argument("--out", type=Path, default=Path("data/pilot/results/local.json"))
     args = parser.parse_args(argv)
 
@@ -267,7 +272,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     scores: list[ArmScore] = []
 
     bm25 = BM25Index(chunks)
-    sparse = {qid: bm25.search(text, CANDIDATE_K) for qid, text in questions.items()}
+    k = args.candidate_k
+    sparse = {qid: bm25.search(text, k) for qid, text in questions.items()}
     scores.append(score_arm("bm25", {q: _ids(p) for q, p in sparse.items()}, gold))
 
     embedders: dict[str, Any] = {}
@@ -277,9 +283,9 @@ def main(argv: Sequence[str] | None = None) -> int:
         index, qvecs, meta = run_embedder(arm, chunks, questions, device)
         _free()
         embedders[name] = meta
-        dense = {qid: dense_search(index, "pilot", qvecs[qid], CANDIDATE_K) for qid in questions}
+        dense = {qid: dense_search(index, "pilot", qvecs[qid], k) for qid in questions}
         hybrid = {
-            qid: reciprocal_rank_fusion([sparse[qid], dense[qid]], rrf_k=RRF_K, limit=CANDIDATE_K)
+            qid: reciprocal_rank_fusion([sparse[qid], dense[qid]], rrf_k=RRF_K, limit=k)
             for qid in questions
         }
         scores.append(score_arm(f"dense:{name}", {q: _ids(p) for q, p in dense.items()}, gold))
@@ -306,7 +312,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         "n_questions": len(pilot),
         "n_chunks": len(chunks),
         "chunking": "fixed 220/40",
-        "candidate_k": CANDIDATE_K,
+        "candidate_k": k,
         "rrf_k": RRF_K,
         "device": device,
         "machine": f"{platform.machine()} {platform.platform()}",

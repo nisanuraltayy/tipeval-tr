@@ -2,7 +2,7 @@
 
 ## Status
 
-Proposed (2026-11-30). Revised the same day for a zero-cost budget (see "Revision history"). Becomes Accepted when the week-2 pilot below has run and its numbers are filled in. Amends ADR-0002 for providers that ignore or reject `temperature` (Decision 5).
+Accepted (2026-12-03), after the week-2 pilot (see "Pilot result"). Drafted 2026-11-30 and revised the same day for a zero-cost budget (see "Revision history"). Amends ADR-0002 for providers that ignore or reject `temperature` (Decision 5).
 
 ## Context
 
@@ -24,22 +24,28 @@ The evidence, with sources, prices and free-tier terms as of 2026-11-30, is in [
 
 ## Decision
 
-### 1. Embedding: two index versions
+### 1. Embedding: bge-m3 for rows B–G, Gemini as an extra row
 
-| Role | Model | Why |
+| Role | Model | Where it is used |
 |---|---|---|
-| Open | `BAAI/bge-m3` (`kind: sentence_transformers`, 1024 dims, MIT) | TR-TEB retrieval 59.30, a tie with Qwen3-Embedding-8B (59.62) at 1/13 of the size; 8,192-token context; no query prefix |
-| API | `gemini-embedding-001` (`kind: openai_compatible`, Gemini API free tier, text-only) | Free; reachable through Gemini's OpenAI-compatible `/embeddings` endpoint; shutdown announced for 2028-05-14, well after this project |
+| Open | `BAAI/bge-m3` (`kind: sentence_transformers`, 1024 dims, MIT) | Rows B and D–G, and the demo |
+| API | `gemini-embedding-001` (`kind: openai_compatible`, Gemini API free tier, 3072 dims) | One extra row, `B-gemini` (`configs/b-dense-gemini.yaml`), so the report answers PRD §6's "which one is better in Turkish" |
 
-No Turkish benchmark covers any API embedding model, so the API slot is compared with bge-m3 in the pilot. Rows B–G use whichever embedding model wins. The loser stays as one extra row in the experiment report, because PRD §6 asks which one is better in Turkish.
+**Open slot.** bge-m3 stays. Qwen3-Embedding-4B had a higher dense MRR (0.361 against 0.282), but the intervals overlap, and the pre-registered rule keeps bge-m3 unless the intervals do not overlap. Qwen3-4B also took 299 s to index the corpus against 25 s for bge-m3, and it needs a query prefix the embedder interface does not support yet.
 
-Runner-up for the open slot: `Qwen/Qwen3-Embedding-4B`.
+**API slot: a deliberate departure from the pre-registered rule.** The rule in step 8.1 said `gemini-embedding-001` would carry rows B–G if its MRR was not worse than bge-m3's beyond the intervals. Its dense MRR was 0.367 against 0.282, with overlapping intervals, so by the letter of the rule Gemini would carry the rows. Two constraints the rule did not weigh decide against it:
+- **Decision 6:** the demo must not send visitors' questions to a free-tier model, and every query is embedded with the same model as the index.
+- **M7:** a Gemini embedding call took 1.5 s in the pilot. Added to about 0.9 s of reranking and 1–2 s of generation, a query would exceed the 3 s p95 target. bge-m3 embeds a query in 15 ms on this laptop.
 
-### 2. Reranker
+The difference between the two is inside the confidence intervals, so no clear winner is given up. Gemini stays in the report as its own row, and the comparison is repeated on the 240-question test set.
 
-`BAAI/bge-reranker-v2-m3` (Apache-2.0, 0.6B), local, through sentence-transformers `CrossEncoder` with `max_length=512`. It is a true multilingual cross-encoder and needs no custom code.
+### 2. Reranker: bge-reranker-v2-m3 on 15 candidates
 
-Runner-up: `Qwen/Qwen3-Reranker-0.6B`. Latency fallback: the Turkish-only `ytu-ce-cosmos/modernbert-tr-reranker` (~150M).
+`BAAI/bge-reranker-v2-m3` (Apache-2.0, 0.6B, multilingual), local, through sentence-transformers `CrossEncoder` with `max_length=512`. Rows D–G use `candidate_k: 15`. Keeping D on the same candidate count as E means E differs from D only by the reranker.
+
+With 30 candidates its p95 was 1.82 s on the Apple GPU (MPS), above the 1 s rule. With 15 candidates it was 0.91 s, and quality stayed within the intervals: MRR 0.461 against 0.472, recall@5 0.575 against 0.600.
+
+`ytu-ce-cosmos/modernbert-tr-reranker` is the measured alternative: similar quality (MRR 0.432–0.445) at half the time (0.45 s on 15 candidates). It is not multilingual, which PRD §6 asks for, so it is kept as an option for a later ablation, not adopted.
 
 ### 3. Generation: free, one of two routes
 
@@ -79,7 +85,9 @@ Rejected:
 
 Fallback: `gemini-3.5-flash-lite` with `reasoning_effort: "minimal"` and no sampling parameters (for Gemini 3 models before 3.6, Google says to leave them at their defaults). Use it if `gemini-3.8-flash` fails the M6 agreement check (κ ≥ 0.60 on 100 human-labelled questions), is unavailable, or its daily limit cannot cover the about 600 judge calls of a run. If the limit is short, a run can also spread over several days, because the response cache (ADR-0003) never repeats a finished judge call.
 
-`gemini-2.5-flash-lite`, the fallback in the earlier draft, cannot be used: on 2026-12-03 the API answered "no longer available to new users", although Google's deprecation page announces no shutdown date. During the pilot, `gemini-3.8-flash` and `gemini-3.6-flash` returned HTTP 503 "high demand" on every try, so until one of them answers, the judge runs on `gemini-3.5-flash-lite` (see Pilot result).
+`gemini-2.5-flash-lite`, the fallback in the earlier draft, cannot be used: on 2026-12-03 the API answered "no longer available to new users", although Google's deprecation page announces no shutdown date. During the pilot, `gemini-3.8-flash` and `gemini-3.6-flash` returned HTTP 503 "high demand" on every try.
+
+**The configs therefore pin `gemini-3.5-flash-lite` as the judge.** Moving to `gemini-3.8-flash` later is a one-line config change. It changes the config id that every run records, so runs judged by different models are never compared silently.
 
 ### 5. Temperature rule (amends ADR-0002)
 
@@ -99,14 +107,23 @@ Every other model keeps temperature 0. ADR-0002 is updated to say that "temperat
 
 ### 7. Cost and time metrics
 
-- **M8 (cost per question):** still reported, as notional cost at the list price of the equivalent paid tier (Groq's and Google's paid prices; local models count as 0 USD). The PRD's cost-quality comparison keeps its meaning.
+- **M8 (cost per question):** still reported, as notional cost at the list price of the equivalent paid tier (Groq's and Google's paid prices; local models count as 0 USD). The PRD's cost-quality comparison keeps its meaning. The configs use these prices (USD per million tokens, input / output):
+
+  | Model | Price | Source |
+  |---|---|---|
+  | `openai/gpt-oss-120b` | 0.15 / 0.75 | Groq's launch announcement |
+  | `openai/gpt-oss-20b` | 0.10 / 0.50 | Groq's launch announcement |
+  | `gemini-3.5-flash-lite` | 0.30 / 2.50 | Google AI Studio pricing page |
+  | `gemini-embedding-001` | 0.15 | Google AI Studio pricing page |
+
+  Groq's live pricing page did not show prices when it was fetched, and secondary sources report both lower and higher figures, so the Groq prices may be out of date. A price change only changes the notional M8, never what the project pays.
 - **M9 (time):** a 300-question run will likely take longer than 15 minutes under free-tier limits or on local hardware. The measured time is reported. The threshold is revised with justification after the week-3 baseline, as PRD §4 allows.
 
 ### 8. Pilot that turns this ADR into Accepted (week 2, 0 USD)
 
 The gold dataset is built in weeks 4–5, so the pilot uses its own throw-away set: 40 caregiver-style questions in [data/pilot/questions.jsonl](../../data/pilot/questions.jsonl). These are never merged into the gold set.
 
-1. **Retrieval (local, done in part).** BM25 baseline over the 365 fixed-size chunks: recall@5 0.375, MRR 0.199. Still to run: bge-m3, Qwen3-Embedding-4B and `gemini-embedding-001`, each with recall@5 and MRR and bootstrap confidence intervals.
+1. **Retrieval.** BM25, bge-m3, Qwen3-Embedding-4B and `gemini-embedding-001` over the 365 fixed-size chunks, each with recall@5 and MRR and bootstrap confidence intervals. Done; see Pilot result.
    - API slot: `gemini-embedding-001` is used if its MRR is not worse than bge-m3's beyond the confidence intervals. Otherwise bge-m3 alone carries rows B–G and Gemini is reported as one extra row.
    - Open slot: bge-m3 stays unless Qwen3-4B beats it with non-overlapping intervals.
 2. **Reranker (local).** Rerank 30 candidates per question and report p50/p95 latency on MPS and on CPU, plus recall@5 with and without reranking. bge-reranker-v2-m3 stays if its p95 is ≤ 1 s.
@@ -117,17 +134,22 @@ The gold dataset is built in weeks 4–5, so the pilot uses its own throw-away s
    - Record the time of each call.
 5. **Record the result.** Fill in "Pilot result", set the model names and vendors in `configs/*.yaml`, and change the status to Accepted.
 
-`scripts/pilot_local.py` runs steps 1–2 without any key. The model weights must be downloaded once; at the measured bandwidth this takes about 10 hours for bge-m3 and bge-reranker-v2-m3, so doing it on a faster connection or overnight is recommended.
+`scripts/pilot_local.py` runs steps 1–2 without any key. The model weights must be downloaded once (about 12 GB for all candidates).
 
 ## Consequences
 
-**Code changes, done after the pilot, each with tests:**
-- `ChatModelSpec` gets two optional fields: `reasoning_effort`, and a flag to omit sampling parameters. The OpenAI-compatible adapter sends them as configured.
-- The ADR-0002 check in `config.py` becomes per model.
-- The judge config changes from `kind: anthropic` to `kind: openai_compatible` with Gemini's base URL. The Anthropic adapter stays in the code but is unused.
-- `RerankSpec` gets `max_length`, set to 512.
-- Generation calls to Groq get client-side pacing to its tokens-per-minute limit, and `eval.concurrency` is 1 for Groq runs.
-- Only if Qwen3-Embedding wins the open slot: the embedder interface separates queries from documents, because Qwen3 needs an instruction prefix on queries.
+**Code changes, implemented on 2026-12-03 with tests:**
+- `ChatModelSpec` gained four fields:
+  - `reasoning_effort`;
+  - `send_temperature`, which is `false` for models that ignore or reject sampling parameters;
+  - `requests_per_minute` and `tokens_per_minute`.
+  The OpenAI-compatible adapter sends the first two as configured, and the cache key includes them. With the default settings the cache key is unchanged.
+- `EmbeddingSpec` gained `batch_size`, `texts_per_minute` and `tokens_per_minute`.
+- `llm/ratelimit.py` paces calls in a sliding 60-second window and corrects its token estimates with the usage the API reports.
+- `RerankSpec` gained `max_length`, defaulting to 512.
+- The judge config uses `kind: openai_compatible` with Gemini's base URL. The Anthropic adapter stays in the code but is unused; it still sends `temperature`, which current Claude models reject.
+- `eval.concurrency` is 1 in every config, because Groq allows only 8,000 tokens per minute.
+- The embedder interface still does not separate queries from documents. That is only needed for models with a query prefix such as Qwen3-Embedding, which was not adopted.
 
 **Accounts:** a Google AI Studio account (judge and API embedding) and, for the API route, a Groq account. Both are free and need no card. The `.env` file names each key.
 
@@ -146,26 +168,51 @@ The gold dataset is built in weeks 4–5, so the pilot uses its own throw-away s
   - **Judge:** moved to the Gemini free tier.
   - **API embedding:** moved to `gemini-embedding-001`.
   - **Generation:** moved to Groq's free tier or a local Ollama model.
+- 2026-12-03, accepted after the pilot.
+  - **Generation:** the Groq route is chosen.
+  - **Judge:** pinned to `gemini-3.5-flash-lite`; `gemini-2.5-flash-lite` was unavailable and the 3.6/3.8 Flash models returned HTTP 503.
+  - **Embedding:** bge-m3 carries rows B and D–G, and Gemini embedding becomes an extra row. This departs from the pre-registered API-slot rule; the reasons are in Decision 1.
+  - **Reranker:** bge-reranker-v2-m3 runs on 15 candidates (`candidate_k: 15`) to stay under 1 s.
 
 ## Pilot result
 
-Partial. 40 pilot questions, 365 fixed-size chunks (220 words, 40 overlap), 30 candidates per retriever, RRF k = 60, 95 % bootstrap CIs over questions. Scripts: `scripts/pilot_local.py` and `scripts/pilot_api.py`.
+Run on 2026-12-03 with 40 pilot questions and 365 fixed-size chunks (220 words, 40 overlap), RRF k = 60, and 95 % bootstrap confidence intervals over questions. Local models ran on an Apple M4 Pro, on the GPU (MPS) unless noted. Scripts: `scripts/pilot_local.py` and `scripts/pilot_api.py`. Raw results: `data/pilot/results/`.
 
-**Retrieval (step 1).**
+**Retrieval (step 1), 30 candidates per retriever.**
 
 | Arm | recall@5 [95 % CI] | MRR [95 % CI] | gold in top 30 |
 |---|---|---|---|
 | BM25 | 0.375 [0.225, 0.525] | 0.199 [0.130, 0.290] | 0.625 |
-| dense: `gemini-embedding-001` (3072 dims) | 0.575 [0.425, 0.725] | 0.367 [0.260, 0.477] | 0.825 |
+| dense: `bge-m3` | 0.425 [0.275, 0.575] | 0.282 [0.183, 0.406] | 0.800 |
+| dense: `Qwen3-Embedding-4B` (bf16) | 0.550 [0.400, 0.700] | 0.361 [0.252, 0.491] | 0.875 |
+| dense: `gemini-embedding-001` | 0.575 [0.425, 0.725] | 0.367 [0.260, 0.477] | 0.825 |
+| hybrid: BM25 + `bge-m3` | 0.525 [0.375, 0.675] | 0.320 [0.212, 0.434] | 0.725 |
+| hybrid: BM25 + `Qwen3-Embedding-4B` | 0.500 [0.350, 0.650] | 0.385 [0.266, 0.513] | 0.825 |
 | hybrid: BM25 + `gemini-embedding-001` | 0.500 [0.350, 0.650] | 0.377 [0.260, 0.505] | 0.800 |
-| dense / hybrid: `bge-m3` | pending: model download | | |
+| hybrid `bge-m3` + `bge-reranker-v2-m3` | **0.600** [0.450, 0.750] | **0.472** [0.343, 0.608] | 0.725 |
 
-Readings so far:
-- **Dense vs BM25:** dense retrieval beats BM25 on these paraphrased caregiver questions; the MRR intervals barely touch.
-- **Hybrid:** fusing BM25 into Gemini did not raise recall@5 here; it gave the same MRR.
-- **Sample size:** with 40 questions the intervals are wide. No arm is chosen until bge-m3 has run.
+| Embedding model | Index 365 chunks | Query p50 / p95 |
+|---|---|---|
+| `bge-m3` | 25 s | 0.015 / 0.074 s |
+| `Qwen3-Embedding-4B` | 299 s | 0.106 / 0.155 s |
+| `gemini-embedding-001` | 9 min (free-tier pacing) | about 1.5 s per call (one measurement) |
 
-**Reranker (step 2).** Pending: model download.
+**Reranker (step 2), candidates from hybrid BM25 + bge-m3.**
+
+| Reranker | Candidates | Device | recall@5 | MRR | p50 / p95 |
+|---|---|---|---|---|---|
+| `bge-reranker-v2-m3` | 30 | MPS | 0.600 | 0.472 | 1.79 / 1.82 s |
+| `bge-reranker-v2-m3` | 30 | CPU | latency only | latency only | 3.80 / 3.87 s |
+| `bge-reranker-v2-m3` | **15** | MPS | 0.575 | 0.461 | 0.89 / **0.91 s** |
+| `modernbert-tr-reranker` | 30 | MPS | 0.625 | 0.432 | 0.88 / 0.90 s |
+| `modernbert-tr-reranker` | 15 | MPS | 0.600 | 0.445 | 0.40 / 0.45 s |
+
+What the tables show:
+- **Dense vs BM25:** every dense model beats BM25 on these paraphrased caregiver questions.
+- **Point estimates:** bge-m3 has the lowest of the three dense models, but every interval overlaps.
+- **Reranking:** the cross-encoder adds the largest single gain. On bge-m3 hybrid candidates, MRR rises from 0.320 to 0.472.
+- **Candidate count:** 15 candidates instead of 30 costs no measurable quality and halves the reranking time.
+- **Sample size:** with 40 questions every difference smaller than about 0.15 is inside the noise. The 240-question test set will settle what this pilot cannot.
 
 **Account limits (step 3).**
 
@@ -192,6 +239,7 @@ Embedding the corpus at 40 texts per minute took 9 minutes.
 **Findings that change the plan.**
 - **Embedding adapter bug, fixed:** the OpenAI-compatible embedder required an `index` field on every item. Gemini omits it when it is 0, which is a proto3 default. A missing index now means 0 (`src/tipeval/llm/openai_compat.py`, with a regression test).
 - **No token counts from Gemini:** its embedding responses carry no `usage`. M8 must estimate embedding tokens locally.
-- **Judge:** the judge runs on `gemini-3.5-flash-lite` until `gemini-3.8-flash` answers. The M6 agreement check decides whether its quality is enough.
+- **Judge:** the configs pin `gemini-3.5-flash-lite` (Decision 4). The M6 agreement check decides whether its quality is enough.
 - **Citation parser bug, fixed:** the parser did not recognise gpt-oss's full-width `【n】` citations, so every main-model answer would have counted as citing nothing. Both bracket forms now normalise to `[n]` (`src/tipeval/generate.py`, with test cases).
-- **Pacing needed:** Groq's 8,000 tokens per minute allows about 3.5 questions per minute. Eval runs need concurrency 1 plus client-side pacing, instead of the configured 4, or they will run into HTTP 429. This change is listed with the other post-pilot code changes.
+- **Pacing needed:** Groq's 8,000 tokens per minute allows about 3.5 questions per minute. Eval runs therefore use concurrency 1 plus client-side pacing (implemented; see Consequences).
+- **M7 budget, estimated:** a query costs about 0.02 s for bge-m3 embedding and retrieval, about 0.9 s for reranking and 0.5–2 s for generation in the smoke calls. That puts it near the 3 s p95 target, which the week-3 baseline will measure end to end.

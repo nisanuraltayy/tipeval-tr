@@ -17,3 +17,11 @@ Every LLM call (generation and judge) runs at temperature 0, enforced by `Genera
 - Runs are comparable; a diff report can name the one thing that changed.
 - Temperature 0 does not make every provider fully deterministic; the response cache (ADR-0003) makes repeated runs byte-identical.
 - Prompt history stays readable in git instead of being buried in code.
+
+## Amendment (2026-12-03, ADR-0005)
+
+Some current models ignore or reject `temperature`: Gemini 3.6 and later ignore it and will return HTTP 400 for it in a future release, and current Claude models already reject it. "Temperature 0" therefore applies to models that accept it.
+
+For the other models, the chat model spec sets `send_temperature: false`. The adapter then sends no sampling parameters, and the model's reasoning level is pinned with `reasoning_effort` instead.
+
+Repeated runs stay byte-identical through the pinned model id, the versioned prompts and the response cache (ADR-0003). The cache key includes the sampling and reasoning settings.

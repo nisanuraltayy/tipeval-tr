@@ -1,0 +1,111 @@
+{
+  "pilot": "week-2 local (ADR-0005 §6)",
+  "questions_file": "data/pilot/questions.jsonl",
+  "n_questions": 40,
+  "n_chunks": 365,
+  "chunking": "fixed 220/40",
+  "candidate_k": 30,
+  "rrf_k": 60,
+  "device": "mps",
+  "machine": "arm64 macOS-26.6.2-arm64-arm-64bit-Mach-O",
+  "scores": [
+    {
+      "arm": "bm25",
+      "n": 40,
+      "recall_at_5": {
+        "value": 0.375,
+        "ci_low": 0.225,
+        "ci_high": 0.525,
+        "n": 40
+      },
+      "mrr": {
+        "value": 0.19865619746598007,
+        "ci_low": 0.13011076604554866,
+        "ci_high": 0.2895535714285714,
+        "n": 40
+      },
+      "recall_at_candidates": 0.625
+    },
+    {
+      "arm": "dense:bge-m3",
+      "n": 40,
+      "recall_at_5": {
+        "value": 0.425,
+        "ci_low": 0.275,
+        "ci_high": 0.575,
+        "n": 40
+      },
+      "mrr": {
+        "value": 0.28187770669883233,
+        "ci_low": 0.1830358882917965,
+        "ci_high": 0.4057337477094786,
+        "n": 40
+      },
+      "recall_at_candidates": 0.8
+    },
+    {
+      "arm": "hybrid:bge-m3",
+      "n": 40,
+      "recall_at_5": {
+        "value": 0.525,
+        "ci_low": 0.375,
+        "ci_high": 0.675,
+        "n": 40
+      },
+      "mrr": {
+        "value": 0.3197052887246853,
+        "ci_low": 0.21201970443349755,
+        "ci_high": 0.43362992610837436,
+        "n": 40
+      },
+      "recall_at_candidates": 0.725
+    },
+    {
+      "arm": "hybrid:bge-m3+rerank:modernbert-tr-reranker",
+      "n": 40,
+      "recall_at_5": {
+        "value": 0.625,
+        "ci_low": 0.475,
+        "ci_high": 0.775,
+        "n": 40
+      },
+      "mrr": {
+        "value": 0.43152777777777773,
+        "ci_low": 0.31073412698412695,
+        "ci_high": 0.5683928571428571,
+        "n": 40
+      },
+      "recall_at_candidates": 0.725
+    }
+  ],
+  "embedders": {
+    "bge-m3": {
+      "model_id": "BAAI/bge-m3",
+      "dtype": "default",
+      "dimension": 1024,
+      "max_seq_length": 8192,
+      "load_s": 2.44,
+      "index_s": 24.6,
+      "query_latency": {
+        "p50_s": 0.015,
+        "p95_s": 0.0163,
+        "max_s": 0.0225
+      }
+    }
+  },
+  "rerankers": [
+    {
+      "name": "modernbert-tr-reranker",
+      "model_id": "ytu-ce-cosmos/modernbert-tr-reranker",
+      "device": "mps",
+      "max_length": 512,
+      "pairs_per_query": 30,
+      "load_s": 0.4,
+      "latency": {
+        "p50_s": 0.8831,
+        "p95_s": 0.8984,
+        "max_s": 0.9168
+      }
+    }
+  ]
+}

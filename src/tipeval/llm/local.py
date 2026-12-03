@@ -55,9 +55,10 @@ class SentenceTransformerEmbedder:
 class CrossEncoderReranker:
     """Local multilingual cross-encoder reranker."""
 
-    def __init__(self, model_name: str) -> None:
-        """Remember the model name; weights load on first ``rerank`` call."""
+    def __init__(self, model_name: str, *, max_length: int = 512) -> None:
+        """Remember the model name and input length; weights load on first ``rerank`` call."""
         self.model_id = model_name
+        self.max_length = max_length
         self._model: Any = None
         self._lock = threading.Lock()
 
@@ -68,7 +69,7 @@ class CrossEncoderReranker:
                     from sentence_transformers import CrossEncoder
                 except ImportError as exc:
                     raise ImportError(MISSING_EXTRA_MESSAGE) from exc
-                self._model = CrossEncoder(self.model_id)
+                self._model = CrossEncoder(self.model_id, max_length=self.max_length)
             return self._model
 
     def rerank(

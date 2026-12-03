@@ -130,7 +130,9 @@ class CachedChatModel:
                     {"role": "user", "content": user},
                 ],
                 "max_output_tokens": max_output_tokens,
-                "temperature": 0.0,
+                # Sampling and reasoning settings are part of the request (ADR-0005).
+                # Models without extra settings keep the original key.
+                **(getattr(self.inner, "request_params", None) or {"temperature": 0.0}),
             }
         )
 

@@ -1,0 +1,60 @@
+# Experiment B-gemini — row B with the API embedding model instead of bge-m3 (ADR-0005, Decision 1)
+# PRD §8: each row adds exactly one change to the previous one.
+# Models: ADR-0005 (docs/adr/0005-model-and-embedding-selection.md).
+experiment_id: B-gemini
+name: b-dense-gemini
+description: "Is the free API embedding model better than bge-m3 in Turkish?"
+
+index:
+  chunking:
+    strategy: fixed
+    size_words: 220
+    overlap_words: 40
+    max_words: 400
+  embedding:
+    kind: openai_compatible       # Gemini API free tier (ADR-0005)
+    model: gemini-embedding-001
+    base_url_env: EMBED_BASE_URL
+    api_key_env: EMBED_API_KEY
+    input_usd_per_mtok: 0.15      # notional list price for M8; the free tier costs nothing
+    batch_size: 10
+    texts_per_minute: 40          # free tier: 100 texts and 30,000 tokens per minute
+    tokens_per_minute: 24000
+
+retrieval:
+  mode: dense
+  top_k: 5
+  candidate_k: 30
+  rrf_k: 60
+
+generation:
+  model:
+    kind: openai_compatible   # Groq free plan (ADR-0005)
+    vendor: openai            # ADR-0004 compares it with judge.vendor
+    model: openai/gpt-oss-120b
+    base_url_env: GEN_BASE_URL
+    api_key_env: GEN_API_KEY
+    input_usd_per_mtok: 0.15  # notional list price for M8; the free plan costs nothing
+    output_usd_per_mtok: 0.75
+    reasoning_effort: low     # gpt-oss has no "none" level
+    requests_per_minute: 30
+    tokens_per_minute: 8000   # Groq free plan
+  prompt: prompts/answer.v1.md
+
+judge:
+  model:
+    kind: openai_compatible   # Gemini API free tier; a different vendor than generation (ADR-0004)
+    vendor: google
+    model: gemini-3.5-flash-lite
+    base_url_env: JUDGE_BASE_URL
+    api_key_env: JUDGE_API_KEY
+    input_usd_per_mtok: 0.30  # notional list price for M8; the free tier costs nothing
+    output_usd_per_mtok: 2.50
+    reasoning_effort: minimal
+    send_temperature: false   # Gemini 3 models: keep sampling at defaults (ADR-0002 amendment)
+
+eval:
+  split: dev
+  seed: 1234
+  bootstrap_samples: 1000
+  concurrency: 1                # Groq free plan: 8,000 tokens per minute
