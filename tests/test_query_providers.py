@@ -212,6 +212,26 @@ def test_openai_embeddings_batch_order_usage_and_cost(openai_env: None) -> None:
     assert usage == Usage(30, 0, pytest.approx(30 * 0.5 / 1_000_000))
 
 
+def test_embeddings_missing_index_means_zero(openai_env: None) -> None:
+    """Gemini's OpenAI-compatible endpoint omits ``index`` when it is 0 (proto3 default)
+    and sends no ``usage``."""
+    response = httpx.Response(
+        200,
+        json={
+            "object": "list",
+            "data": [
+                {"object": "embedding", "index": 1, "embedding": [2.0]},
+                {"object": "embedding", "embedding": [1.0]},
+            ],
+            "model": "gemini-embedding-001",
+        },
+    )
+    embedder = OpenAICompatibleEmbedder(EMBED_SPEC, client=_client(Recorder(response)))
+    vectors, usage = embedder.embed(["a", "b"])
+    assert vectors == [[1.0], [2.0]]
+    assert usage == Usage(0, 0, 0.0)
+
+
 def test_embedding_count_mismatch_raises(openai_env: None) -> None:
     response = httpx.Response(200, json={"data": [{"index": 0, "embedding": [1.0]}]})
     embedder = OpenAICompatibleEmbedder(EMBED_SPEC, client=_client(Recorder(response)))

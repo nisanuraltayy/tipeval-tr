@@ -147,6 +147,7 @@ What these facts mean for the models:
 - **Gemini 3.6+ and 4 ignore `temperature`**, and Google says they will return HTTP 400 for it in a future release.
 - **Gemini 3 and 4 cannot turn reasoning off.** Only Gemini 2.5 models accept `reasoning_effort: "none"`. For `gemini-3.8-flash`, `low` is the lowest documented level [31].
 - **Gemini model lifetimes:** `gemini-2.5-flash` shuts down on 2026-12-01. No shutdown date is announced for `gemini-2.5-flash-lite`. `gemini-embedding-001` shuts down on 2028-05-14 [31].
+- **Observed on 2026-12-03, contradicting the docs:** a new account's call to `gemini-2.5-flash-lite` returned HTTP 404 "no longer available to new users". `gemini-3.8-flash` and `gemini-3.6-flash` returned HTTP 503 "high demand" on every try. `gemini-3.5-flash-lite` answered. Free-tier embedding limits seen in HTTP 429 replies: 100 texts per minute and 30,000 tokens per minute. Details in ADR-0005, "Pilot result".
 - **Groq daily budget:** at about 3,300 tokens per question, 200,000 tokens/day would cover only about 55 questions per day. A 300-question run would then take about six days. This is why ADR-0005 keeps a local route.
 
 ## UNVERIFIED

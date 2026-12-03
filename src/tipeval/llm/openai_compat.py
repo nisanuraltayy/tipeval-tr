@@ -146,7 +146,9 @@ class OpenAICompatibleEmbedder:
                 sleep=self._sleep,
             )
             try:
-                data = sorted(body["data"], key=lambda item: int(item["index"]))
+                # Gemini's OpenAI-compatible endpoint omits "index" when it is 0
+                # (a proto3 default value), so a missing index means 0.
+                data = sorted(body["data"], key=lambda item: int(item.get("index", 0)))
                 batch_vectors = [[float(x) for x in item["embedding"]] for item in data]
             except (KeyError, TypeError, ValueError) as exc:
                 raise ProviderError(f"unexpected embedding response: {str(body)[:300]}") from exc

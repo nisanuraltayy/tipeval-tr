@@ -32,7 +32,10 @@ QUESTION_PLACEHOLDER = "{{question}}"
 _PROJECT_ROOT = Path(__file__).resolve().parents[2]
 _LEADING_COMMENT = re.compile(r"\A\s*<!--.*?-->", re.S)
 _SECTION = re.compile(r"^## (System|User)[ \t]*$", re.M)
-_CITATION = re.compile(r"\[\s*(\d+(?:\s*[-–]\s*\d+)?(?:\s*[,;]\s*\d+(?:\s*[-–]\s*\d+)?)*)\s*\]")
+# "[1]" or the full-width "【1】" that gpt-oss models write; both normalise to "[1]".
+_CITATION = re.compile(
+    r"[\[【]\s*(\d+(?:\s*[-–]\s*\d+)?(?:\s*[,;]\s*\d+(?:\s*[-–]\s*\d+)?)*)\s*[\]】]"
+)
 _SPACE_BEFORE_PUNCT = re.compile(r"[ \t]+([.,;:!?])")
 _MULTI_SPACE = re.compile(r"[ \t]{2,}")
 

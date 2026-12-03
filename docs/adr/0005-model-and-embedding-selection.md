@@ -50,7 +50,16 @@ The free tiers' real limits are visible only after sign-in, so this ADR fixes bo
 | **API: Groq free tier** | `openai/gpt-oss-120b` | `openai/gpt-oss-20b` | openai | No download. gpt-oss-120b ranked first of 27 open models in TurkBench. Fast hardware, so M7 is in reach | If the third-party limits hold (~200K tokens/day), one day covers only ~55 questions |
 | **Local: Ollama** | `qwen3.5:9b` | `qwen3.5:4b` (3.4 GB) | alibaba | No limits, and no data leaves the machine | About 10 GB to download; slower, so M7/M9 are probably missed; Turkish quality unmeasured |
 
-**Choosing the route.** Use the Groq route if the Groq console shows a daily token limit of at least 1 million tokens for `openai/gpt-oss-120b`. That is enough for one 300-question run of about 3,300 tokens per question. Otherwise use the local route. A route counts as broken only if it shows up in a smoke call: no answer, or the API rejects the agreed parameters.
+**Choice: the Groq route (decided 2026-12-03 from the smoke calls).**
+
+The first draft of this rule asked for a daily token limit of at least 1 million tokens. Groq's API does not report a daily token limit, and the console figure was not available. The rule is therefore restated with what was measured:
+- **Speed:** both models answered in 0.5–1.2 s, so M7 (p95 ≤ 3 s) is within reach. A local 9B model on this laptop would not reach it.
+- **Limits in the response headers:** 1,000 requests per day and 8,000 tokens per minute.
+- **Throughput:** a question uses about 2,240 tokens, so generation runs at about 3.5 questions per minute and a 300-question pass takes about 90 minutes.
+- **Daily tokens:** if the daily limit is the 200,000 tokens third-party sources report, a 300-question run spreads over about four days. The response cache (ADR-0003) makes that safe, because a run resumes without repeating finished calls. The 60-question dev split (about 135,000 tokens) fits in one day.
+- **When to switch:** move to the local route if Groq's daily limit cannot finish the dev split within one day, or if Groq stops answering on the free plan.
+
+A route counts as broken only if a smoke call shows it: no answer, or the API rejects the agreed parameters.
 
 Both routes use the existing `openai_compatible` adapter. Groq is at `https://api.groq.com/openai/v1`; Ollama is at `http://localhost:11434/v1`. Rows F and G use the same vendor and the same API, so row G changes exactly one thing, the model size, as PRD §8 requires.
 
@@ -68,7 +77,9 @@ Rejected:
 
 `gemini-3.8-flash` on the Gemini API free tier, called through the OpenAI-compatible endpoint with `reasoning_effort: "low"` and no sampling parameters. It is the strongest Flash model on the free tier. Google is a different vendor from both generation routes (openai, alibaba), so ADR-0004 holds.
 
-Fallback: `gemini-2.5-flash-lite`. It is the only free model that still accepts temperature 0 and turned-off thinking, and no shutdown date is announced for it. Use it if `gemini-3.8-flash` fails the M6 agreement check (κ ≥ 0.60 on 100 human-labelled questions) or its daily limit cannot cover the about 600 judge calls of a run. If the limit is short, a run can also spread over several days, because the response cache (ADR-0003) never repeats a finished judge call.
+Fallback: `gemini-3.5-flash-lite` with `reasoning_effort: "minimal"` and no sampling parameters (for Gemini 3 models before 3.6, Google says to leave them at their defaults). Use it if `gemini-3.8-flash` fails the M6 agreement check (κ ≥ 0.60 on 100 human-labelled questions), is unavailable, or its daily limit cannot cover the about 600 judge calls of a run. If the limit is short, a run can also spread over several days, because the response cache (ADR-0003) never repeats a finished judge call.
+
+`gemini-2.5-flash-lite`, the fallback in the earlier draft, cannot be used: on 2026-12-03 the API answered "no longer available to new users", although Google's deprecation page announces no shutdown date. During the pilot, `gemini-3.8-flash` and `gemini-3.6-flash` returned HTTP 503 "high demand" on every try, so until one of them answers, the judge runs on `gemini-3.5-flash-lite` (see Pilot result).
 
 ### 5. Temperature rule (amends ADR-0002)
 
@@ -115,6 +126,7 @@ The gold dataset is built in weeks 4–5, so the pilot uses its own throw-away s
 - The ADR-0002 check in `config.py` becomes per model.
 - The judge config changes from `kind: anthropic` to `kind: openai_compatible` with Gemini's base URL. The Anthropic adapter stays in the code but is unused.
 - `RerankSpec` gets `max_length`, set to 512.
+- Generation calls to Groq get client-side pacing to its tokens-per-minute limit, and `eval.concurrency` is 1 for Groq runs.
 - Only if Qwen3-Embedding wins the open slot: the embedder interface separates queries from documents, because Qwen3 needs an instruction prefix on queries.
 
 **Accounts:** a Google AI Studio account (judge and API embedding) and, for the API route, a Groq account. Both are free and need no card. The `.env` file names each key.
@@ -137,4 +149,49 @@ The gold dataset is built in weeks 4–5, so the pilot uses its own throw-away s
 
 ## Pilot result
 
-_To be filled in after step 8: per-candidate recall@5 and MRR with confidence intervals, reranker latency, account limits, smoke-call outcomes, and the final model ids._
+Partial. 40 pilot questions, 365 fixed-size chunks (220 words, 40 overlap), 30 candidates per retriever, RRF k = 60, 95 % bootstrap CIs over questions. Scripts: `scripts/pilot_local.py` and `scripts/pilot_api.py`.
+
+**Retrieval (step 1).**
+
+| Arm | recall@5 [95 % CI] | MRR [95 % CI] | gold in top 30 |
+|---|---|---|---|
+| BM25 | 0.375 [0.225, 0.525] | 0.199 [0.130, 0.290] | 0.625 |
+| dense: `gemini-embedding-001` (3072 dims) | 0.575 [0.425, 0.725] | 0.367 [0.260, 0.477] | 0.825 |
+| hybrid: BM25 + `gemini-embedding-001` | 0.500 [0.350, 0.650] | 0.377 [0.260, 0.505] | 0.800 |
+| dense / hybrid: `bge-m3` | pending: model download | | |
+
+Readings so far:
+- **Dense vs BM25:** dense retrieval beats BM25 on these paraphrased caregiver questions; the MRR intervals barely touch.
+- **Hybrid:** fusing BM25 into Gemini did not raise recall@5 here; it gave the same MRR.
+- **Sample size:** with 40 questions the intervals are wide. No arm is chosen until bge-m3 has run.
+
+**Reranker (step 2).** Pending: model download.
+
+**Account limits (step 3).**
+
+| Service | Limit | How it was observed |
+|---|---|---|
+| Gemini embeddings, free tier | 100 texts per minute (each text in a batch counts) | HTTP 429 messages |
+| Gemini embeddings, free tier | 30,000 tokens per minute | HTTP 429 messages |
+| Gemini chat models | not reported | no rate-limit headers in responses |
+| Groq, `openai/gpt-oss-120b` and `openai/gpt-oss-20b` | 1,000 requests per day, 8,000 tokens per minute; the daily token limit is not reported | `x-ratelimit-*` response headers |
+
+Embedding the corpus at 40 texts per minute took 9 minutes.
+
+**Smoke calls (step 4), 2026-12-03.**
+
+| Model | Result |
+|---|---|
+| `gemini-3.8-flash` (judge) | HTTP 503 "high demand", 3 tries over about 30 minutes |
+| `gemini-3.6-flash` | HTTP 503 "high demand" |
+| `gemini-2.5-flash-lite` | HTTP 404 "no longer available to new users" |
+| `gemini-3.5-flash-lite`, `reasoning_effort: minimal`, no temperature | HTTP 200 in 1.4 s, 939 input / 80 output tokens. Valid JSON from `judge_faithfulness.v1`, with the supported claim marked `true` and the planted unsupported claim marked `false` |
+| `openai/gpt-oss-120b`, `answer.v1`, `reasoning_effort: low`, temperature 0 | HTTP 200 in 1.15 s, 2,032 input / 208 output tokens (28 reasoning). Correct answer ("en fazla 2 saat aralıklarla"), but it cites with full-width brackets `【1】` |
+| `openai/gpt-oss-20b`, same settings | HTTP 200 in 0.54 s, 2,032 input / 52 output tokens. Correct short answer, cites `[1, 2]` |
+
+**Findings that change the plan.**
+- **Embedding adapter bug, fixed:** the OpenAI-compatible embedder required an `index` field on every item. Gemini omits it when it is 0, which is a proto3 default. A missing index now means 0 (`src/tipeval/llm/openai_compat.py`, with a regression test).
+- **No token counts from Gemini:** its embedding responses carry no `usage`. M8 must estimate embedding tokens locally.
+- **Judge:** the judge runs on `gemini-3.5-flash-lite` until `gemini-3.8-flash` answers. The M6 agreement check decides whether its quality is enough.
+- **Citation parser bug, fixed:** the parser did not recognise gpt-oss's full-width `【n】` citations, so every main-model answer would have counted as citing nothing. Both bracket forms now normalise to `[n]` (`src/tipeval/generate.py`, with test cases).
+- **Pacing needed:** Groq's 8,000 tokens per minute allows about 3.5 questions per minute. Eval runs need concurrency 1 plus client-side pacing, instead of the configured 4, or they will run into HTTP 429. This change is listed with the other post-pilot code changes.

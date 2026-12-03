@@ -1,0 +1,76 @@
+[
+  {
+    "role": "generation",
+    "model": "openai/gpt-oss-120b",
+    "params": {
+      "reasoning_effort": "low",
+      "temperature": 0
+    },
+    "seconds": 1.15,
+    "status": 200,
+    "rate_limits": {
+      "x-ratelimit-limit-requests": "1000",
+      "x-ratelimit-limit-tokens": "8000",
+      "x-ratelimit-remaining-requests": "999",
+      "x-ratelimit-remaining-tokens": "5744",
+      "x-ratelimit-reset-requests": "1m26.4s",
+      "x-ratelimit-reset-tokens": "16.919s"
+    },
+    "reply_shape": "str",
+    "finish_reason": "stop",
+    "usage": {
+      "queue_time": 0.044419445,
+      "prompt_tokens": 2032,
+      "prompt_time": 0.095356309,
+      "completion_tokens": 208,
+      "completion_time": 0.433566965,
+      "total_tokens": 2240,
+      "total_time": 0.528923274,
+      "completion_tokens_details": {
+        "reasoning_tokens": 28
+      }
+    },
+    "reply_preview": "Hasta yatakta hareketsiz kaldığında, basınç yarası riskini azaltmak için pozisyon değişikliği en fazla **2 saat** aralıklarla yapılmalıdır【1】. Bu süre, hastanın durumuna ve kullanılan destek yüzeye göre kişiye göre ayarlanabilir, ancak teme",
+    "check": {
+      "cites_passage": false,
+      "chars": 617
+    }
+  },
+  {
+    "role": "generation-small",
+    "model": "openai/gpt-oss-20b",
+    "params": {
+      "reasoning_effort": "low",
+      "temperature": 0
+    },
+    "seconds": 0.54,
+    "status": 200,
+    "rate_limits": {
+      "x-ratelimit-limit-requests": "1000",
+      "x-ratelimit-limit-tokens": "8000",
+      "x-ratelimit-remaining-requests": "999",
+      "x-ratelimit-remaining-tokens": "5809",
+      "x-ratelimit-reset-requests": "1m26.4s",
+      "x-ratelimit-reset-tokens": "16.432s"
+    },
+    "reply_shape": "str",
+    "finish_reason": "stop",
+    "usage": {
+      "queue_time": 0.279777976,
+      "prompt_tokens": 2032,
+      "prompt_time": 0.119705381,
+      "completion_tokens": 52,
+      "completion_time": 0.053823208,
+      "total_tokens": 2084,
+      "total_time": 0.173528589,
+      "completion_tokens_details": {
+        "reasoning_tokens": 18
+      }
+    },
+    "reply_preview": "Annemin yatakta en fazla 2 saatte bir yan çevrilmesi önerilir. [1, 2]",
+    "check": {
+      "cites_passage": false,
+      "chars": 69
+    }
+  }
+]

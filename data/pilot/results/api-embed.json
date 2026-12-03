@@ -1,0 +1,60 @@
+{
+  "pilot": "week-2 API embedding (ADR-0005 §8 step 1)",
+  "model": "gemini-embedding-001",
+  "n_questions": 40,
+  "n_chunks": 365,
+  "dimension": 3072,
+  "index_s": 542.02,
+  "queries_s": 48.05,
+  "input_tokens": 0,
+  "scores": [
+    {
+      "arm": "bm25",
+      "recall_at_5": {
+        "value": 0.375,
+        "ci_low": 0.225,
+        "ci_high": 0.525,
+        "n": 40
+      },
+      "mrr": {
+        "value": 0.19865619746598007,
+        "ci_low": 0.13011076604554866,
+        "ci_high": 0.2895535714285714,
+        "n": 40
+      },
+      "recall_at_candidates": 0.625
+    },
+    {
+      "arm": "dense:gemini-embedding-001",
+      "recall_at_5": {
+        "value": 0.575,
+        "ci_low": 0.425,
+        "ci_high": 0.725,
+        "n": 40
+      },
+      "mrr": {
+        "value": 0.36650184535257624,
+        "ci_low": 0.2596904276036585,
+        "ci_high": 0.4772481735773527,
+        "n": 40
+      },
+      "recall_at_candidates": 0.825
+    },
+    {
+      "arm": "hybrid:gemini-embedding-001",
+      "recall_at_5": {
+        "value": 0.5,
+        "ci_low": 0.35,
+        "ci_high": 0.65,
+        "n": 40
+      },
+      "mrr": {
+        "value": 0.3765443686215745,
+        "ci_low": 0.26024123752064926,
+        "ci_high": 0.504658546110752,
+        "n": 40
+      },
+      "recall_at_candidates": 0.8
+    }
+  ]
+}

@@ -113,6 +113,9 @@ def test_render_fills_passages_and_question(template_path: Path) -> None:
         ("A [0, 2, 9].", "A [2].", (2,)),
         ("A [ 2 ] B [2].", "A [2] B [2].", (2,)),
         ("Atıfsız cümle.", "Atıfsız cümle.", ()),
+        # gpt-oss writes full-width lenticular brackets; they become plain [n].
+        ("Aralıklarla yapılmalıdır【1】.", "Aralıklarla yapılmalıdır[1].", (1,)),
+        ("A 【 2, 3 】 B【9】.", "A [2, 3] B.", (2, 3)),
     ],
 )
 def test_clean_citations(raw: str, cleaned: str, citations: tuple[int, ...]) -> None:
