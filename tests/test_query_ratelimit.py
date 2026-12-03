@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import pytest
 
-from tipeval.llm.ratelimit import RateLimiter
+from tipeval.llm.ratelimit import RateLimiter, estimate_tokens
 
 
 class FakeClock:
@@ -88,3 +88,9 @@ def test_limits_must_be_positive() -> None:
         RateLimiter(requests_per_minute=0)
     with pytest.raises(ValueError):
         RateLimiter(tokens_per_minute=-1)
+
+
+def test_estimate_tokens_matches_measured_turkish_ratio() -> None:
+    """Groq counted ~3.3 characters per token on a 10,421-character answer prompt (3,142 tokens)."""
+    estimate = estimate_tokens("ç" * 10_421)
+    assert 3_142 <= estimate <= int(3_142 * 1.15)

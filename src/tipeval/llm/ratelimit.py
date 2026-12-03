@@ -101,10 +101,15 @@ class RateLimiter:
             ticket.tokens = max(actual_tokens, 0)
 
 
-def estimate_tokens(text: str) -> int:
-    """Conservative token estimate for Turkish text: one token per 2.5 characters.
+CHARS_PER_TOKEN = 3.0
 
-    Used before a call, when the real count is not known yet. The week-2 pilot
-    measured about 600 tokens for a 220-word Turkish chunk (about 1,700 characters).
+
+def estimate_tokens(text: str) -> int:
+    """Token estimate for Turkish text, slightly on the high side.
+
+    Used before a call, when the real count is not known yet. Groq counted 3.3
+    characters per token on the answer prompt (about 10,500 characters, 3,150
+    tokens); 3.0 keeps a 10 % margin. An estimate of 2.5 over-reserved by 42 %
+    and made every other call wait about 27 s under an 8,000 tokens/minute limit.
     """
-    return int(len(text) / 2.5) + 1
+    return int(len(text) / CHARS_PER_TOKEN) + 1

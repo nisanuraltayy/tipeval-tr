@@ -242,4 +242,24 @@ Embedding the corpus at 40 texts per minute took 9 minutes.
 - **Judge:** the configs pin `gemini-3.5-flash-lite` (Decision 4). The M6 agreement check decides whether its quality is enough.
 - **Citation parser bug, fixed:** the parser did not recognise gpt-oss's full-width `【n】` citations, so every main-model answer would have counted as citing nothing. Both bracket forms now normalise to `[n]` (`src/tipeval/generate.py`, with test cases).
 - **Pacing needed:** Groq's 8,000 tokens per minute allows about 3.5 questions per minute. Eval runs therefore use concurrency 1 plus client-side pacing (implemented; see Consequences).
-- **M7 budget, estimated:** a query costs about 0.02 s for bge-m3 embedding and retrieval, about 0.9 s for reranking and 0.5–2 s for generation in the smoke calls. That puts it near the 3 s p95 target, which the week-3 baseline will measure end to end.
+- **M7, measured end to end:** see the next section.
+
+**End-to-end latency, 2026-12-03.**
+
+Method:
+- **Index:** `e66a64971964` (fixed chunks, `BAAI/bge-m3`, 365 chunks) in the local pgvector database, built in 37 s.
+- **Pipeline:** `QueryPipeline` in one process, so models are loaded once and the timings are warm, as in the demo server.
+- **Questions:** 8 pilot questions per config, sent 32 s apart so Groq's 8,000 tokens per minute does not queue them.
+- **Cache:** a fresh LLM cache, so every answer is a real API call.
+- **Results file:** `data/pilot/results/e2e-latency.json`.
+
+| Config | total p50 / p95 | retrieval p50 / p95 | rerank p50 / p95 | generation p50 / p95 |
+|---|---|---|---|---|
+| D, hybrid (`configs/hybrid.yaml`, the demo) | 1.31 / **2.53 s** | 0.08 / 0.33 s | none | 1.09 / 2.46 s |
+| E, hybrid + reranker | 1.94 / **2.46 s** | 0.11 / 0.46 s | 0.97 / 1.19 s | 0.83 / 1.04 s |
+
+- **Both meet M7 (p95 ≤ 3 s) on this sample.** Eight questions per config is a small sample; the week-3 baseline measures p95 over the dev split.
+- **Cold start:** a single `tipeval ask` call took 8.05 s, because loading bge-m3 into memory added about 6 s to retrieval. The demo server loads the model once at startup, so the cold start is paid once, not per question.
+- **Throughput:** Groq's free plan allows about 8,000 tokens per minute, and one question uses about 3,300 tokens. Sustained throughput is therefore about 2.4 questions per minute. More questions than that wait in the client rate limiter. This is a free-plan limit, not model latency.
+
+**Rate-limiter bug, found by this measurement and fixed.** The first run reported a generation p95 of about 27–28 s on both configs, with half of the calls waiting about 27 s. The client rate limiter estimated Turkish prompts at 2.5 characters per token, but Groq counted 3.3 (for example, 10,421 characters came to 3,142 tokens). The estimate was 42 % too high, so the limiter believed the per-minute budget was spent and waited for the window to clear. The estimate now uses 3.0 characters per token (`src/tipeval/llm/ratelimit.py`, with a test), and the table above comes from the re-run after the fix.

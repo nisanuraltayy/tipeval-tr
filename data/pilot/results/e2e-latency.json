@@ -1,0 +1,62 @@
+{
+  "what": "warm end-to-end latency of `tipeval` QueryPipeline, one process, 8 pilot questions per config, 32 s apart, fresh LLM cache",
+  "date": "2026-12-03",
+  "index_version": "e66a64971964 (fixed chunks, BAAI/bge-m3, 365 chunks)",
+  "after_estimate_fix": {
+    "D": {
+      "n": 8,
+      "total_p50_s": 1.31,
+      "total_p95_s": 2.53,
+      "guardrail_p50_s": 0.0,
+      "guardrail_p95_s": 0.0,
+      "retrieval_p50_s": 0.08,
+      "retrieval_p95_s": 0.33,
+      "generation_p50_s": 1.09,
+      "generation_p95_s": 2.46
+    },
+    "E": {
+      "n": 8,
+      "total_p50_s": 1.94,
+      "total_p95_s": 2.46,
+      "guardrail_p50_s": 0.0,
+      "guardrail_p95_s": 0.0,
+      "retrieval_p50_s": 0.11,
+      "retrieval_p95_s": 0.46,
+      "rerank_p50_s": 0.97,
+      "rerank_p95_s": 1.19,
+      "generation_p50_s": 0.83,
+      "generation_p95_s": 1.04
+    }
+  },
+  "before_estimate_fix_chars_per_token_2_5": {
+    "D": {
+      "n": 8,
+      "total_p50_s": 1.36,
+      "total_p95_s": 28.9,
+      "guardrail_p50_s": 0.0,
+      "guardrail_p95_s": 0.0,
+      "retrieval_p50_s": 0.13,
+      "retrieval_p95_s": 0.75,
+      "generation_p50_s": 1.24,
+      "generation_p95_s": 28.64
+    },
+    "E": {
+      "n": 8,
+      "total_p50_s": 2.72,
+      "total_p95_s": 28.3,
+      "guardrail_p50_s": 0.0,
+      "guardrail_p95_s": 0.0,
+      "retrieval_p50_s": 0.14,
+      "retrieval_p95_s": 0.52,
+      "rerank_p50_s": 0.96,
+      "rerank_p95_s": 1.18,
+      "generation_p50_s": 1.16,
+      "generation_p95_s": 27.27
+    }
+  },
+  "cold_cli_single_question_s": {
+    "retrieval": 5.98,
+    "generation": 2.07,
+    "total": 8.05
+  }
+}
