@@ -6,6 +6,8 @@ Date: 2026-11-30. Prices and model ids change quickly; every number below was re
 
 ## Summary
 
+> **Revised the same day:** the API budget became 0 USD. The paid generation, API-embedding and judge picks below are replaced by free ones; see [Zero-cost revision](#zero-cost-revision-2026-11-30) and ADR-0005. The open embedding and reranker picks are unchanged.
+
 - **Embedding (open): `BAAI/bge-m3`.** On the Turkish embedding benchmark TR-TEB (LREC 2026) its retrieval score is 59.30, against 59.62 for Qwen3-Embedding-8B, a model 13× its size [1]. MIT license, 8,192-token context, no query prefix [3]. *(high confidence)*
 - **Embedding (API): `text-embedding-3-large`, to be confirmed by a pilot against `gemini-embedding-001`.** No Turkish benchmark covers any API embedding model, so the API pick rests on price and access, not on Turkish evidence [9][11]. *(low confidence on quality; high on cost)*
 - **Reranker: `BAAI/bge-reranker-v2-m3`.** Apache-2.0, loads in `CrossEncoder` without custom code [13]. `Qwen/Qwen3-Reranker-0.6B` reports better multilingual numbers but is a causal LM wrapped as a reranker [17]. No reranker has published Turkish medical results. *(medium confidence)*
@@ -31,7 +33,7 @@ Date: 2026-11-30. Prices and model ids change quickly; every number below was re
 | Local hardware: Apple M4 Pro, 24 GB | this machine | Open models up to ~4B parameters run comfortably |
 | pgvector with exact search and no fixed dimension | `migrations/0001_init.sql` | Any embedding dimension works; no 2,000-dim HNSW limit applies |
 
-**Measured corpus size** (week-1 sources, parsed and chunked with the project's own code): 404 fixed-size chunks, 87,665 words, 677,650 characters. Heading-based chunking gives 398 chunks of 191 words on average. At roughly 2–2.5 tokens per Turkish word (an estimate), the corpus is about 0.2 million tokens.
+**Measured corpus size** (the 15 indexable week-1 sources, parsed and chunked with the project's own code): 365 fixed-size chunks, 79,103 words, 612,358 characters. Heading-based chunking gives 357 chunks of 192 words on average. At roughly 2–2.5 tokens per Turkish word (an estimate), the corpus is about 0.2 million tokens.
 
 ## Embedding models
 
@@ -129,6 +131,24 @@ Source: Anthropic's model and pricing table, as cached in Anthropic's own API sk
 
 **Sampling parameters:** on current Claude models, sampling parameters (`temperature`, `top_p`, `top_k`) are removed or reject non-default values with HTTP 400 [27]. The project's Anthropic adapter (`src/tipeval/llm/anthropic.py`) sends `temperature: 0.0` and `ExperimentConfig` requires it, so every judge call would fail today. On Haiku 5.5, thinking can be disabled (allowed at effort `high` or below), which keeps judge output short and its cost predictable [27].
 
+## Zero-cost revision (2026-11-30)
+
+The owner set the API budget to 0 USD, so the paid picks above were replaced (ADR-0005, revision history). The free options as of 2026-11-30:
+
+| Service | Free offer | Limits | Data use | Sources |
+|---|---|---|---|---|
+| Google Gemini API, free tier | No card. Free text models include `gemini-3.8-flash`, `gemini-3.6-flash`, `gemini-3.5-flash-lite`, `gemini-3.1-flash-lite` and `gemini-2.5-flash-lite`; also `gemini-embedding-001` and `gemini-embedding-2` | Per project, shown only in AI Studio after sign-in; no public numbers | "Google uses the content you submit … and any generated responses to provide, improve, and develop Google products"; human reviewers may read it | [30][31][32] |
+| Groq, free plan | `openai/gpt-oss-120b`, `openai/gpt-oss-20b` and others; OpenAI-compatible at `https://api.groq.com/openai/v1` | About 30 requests/min, 1,000 requests/day, 8,000 tokens/min and 200,000 tokens/day per model (third-party figures, UNVERIFIED) | "By default, Groq does not retain customer data for inference requests"; Zero Data Retention can be switched on | [33][34][35] |
+| Mistral | Free mode "doesn't include API access. Creating API keys and using the API require billing activation" | none | none | [36] |
+| OpenRouter, free models | `:free` model variants | 20 requests/min; 50 requests/day (1,000 after buying 10 credits) | none | [37] |
+| Ollama (local) | `qwen3.5:9b`; `qwen3.5:4b` (3.4 GB, Q4_K_M) | none, but limited by local hardware | nothing leaves the machine | [38] |
+
+What these facts mean for the models:
+- **Gemini 3.6+ and 4 ignore `temperature`**, and Google says they will return HTTP 400 for it in a future release.
+- **Gemini 3 and 4 cannot turn reasoning off.** Only Gemini 2.5 models accept `reasoning_effort: "none"`. For `gemini-3.8-flash`, `low` is the lowest documented level [31].
+- **Gemini model lifetimes:** `gemini-2.5-flash` shuts down on 2026-12-01. No shutdown date is announced for `gemini-2.5-flash-lite`. `gemini-embedding-001` shuts down on 2028-05-14 [31].
+- **Groq daily budget:** at about 3,300 tokens per question, 200,000 tokens/day would cover only about 55 questions per day. A 300-question run would then take about six days. This is why ADR-0005 keeps a local route.
+
 ## UNVERIFIED
 
 - That `gpt-6.1-terra` and `gpt-6-luna` accept `temperature: 0` with `reasoning_effort: "none"` (third-party sources only), and whether they accept the `max_tokens` field the adapter sends or need `max_completion_tokens`.
@@ -171,3 +191,12 @@ Source: Anthropic's model and pricing table, as cached in Anthropic's own API sk
 [27] Anthropic, Claude models, pricing and sampling-parameter rules (Claude API documentation, snapshot of 2026-11-03). https://platform.claude.com/docs/en/about-claude/models/overview ; https://platform.claude.com/docs/en/about-claude/pricing
 [28] TurkBench, arXiv 2601.07020. https://arxiv.org/html/2601.07020v2
 [29] Cetvel, EACL 2026. https://aclanthology.org/2026.eacl-long.46
+[30] https://aistudio.google.com/docs/pricing ; https://aistudio.google.com/docs/rate-limits ; https://aistudio.google.com/docs/api-key
+[31] https://aistudio.google.com/docs/openai ; https://aistudio.google.com/docs/thinking ; https://aistudio.google.com/docs/troubleshooting.md.txt ; https://aistudio.google.com/docs/deprecations
+[32] https://aistudio.google.com/docs/terms
+[33] https://console.groq.com/docs/openai ; https://console.groq.com/docs/model/openai/gpt-oss-120b
+[34] https://console.groq.com/docs/your-data
+[35] https://console.groq.com/docs/rate-limits (official page; the per-model free numbers come from third-party summaries such as https://fireplexity.org/groq-free-tier/)
+[36] https://docs.mistral.ai/admin/billing-usage/usage-limits
+[37] https://openrouter.ai/docs/limits
+[38] https://ollama.com/library/qwen3.5:4b ; https://ollama.com/library/qwen3.5:9b
