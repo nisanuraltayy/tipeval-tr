@@ -273,3 +273,38 @@ def chat_reply_text(body: Mapping[str, Any]) -> tuple[str, str]:
         ]
         return "".join(texts), "list"
     return str(content), type(content).__name__
+
+
+def pilot_gold_items(
+    questions: Sequence[PilotQuestion], gold: Mapping[str, frozenset[str]]
+) -> list[dict[str, Any]]:
+    """Turn pilot questions into gold-item records for ``tipeval eval run``.
+
+    This is a stand-in until the real gold set exists (weeks 4-5): the verbatim
+    evidence span is used as the gold answer, every item is ``factual``, and
+    nobody has reviewed it. The records are written under a separate dataset
+    root, never into ``data/dataset/``.
+
+    Args:
+        questions: Pilot questions.
+        gold: Gold chunk ids per question (from :func:`resolve_gold`).
+
+    Raises:
+        PilotError: A question has no gold chunks.
+    """
+    missing = [q.id for q in questions if not gold.get(q.id)]
+    if missing:
+        raise PilotError(f"no gold chunks for: {', '.join(missing)}")
+    return [
+        {
+            "id": q.id,
+            "question": q.question,
+            "gold_answer": q.evidence,
+            "supporting_chunk_ids": sorted(gold[q.id]),
+            "category": "factual",
+            "difficulty": "medium",
+            "source_ids": [q.source_id],
+            "reviewer": None,
+        }
+        for q in questions
+    ]

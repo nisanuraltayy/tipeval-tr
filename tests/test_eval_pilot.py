@@ -187,3 +187,37 @@ def test_chat_reply_text_handles_string_list_and_missing_content() -> None:
     assert chat_reply_text(body(parts)) == ("Cevap", "list")
     assert chat_reply_text(body(None)) == ("", "none")
     assert chat_reply_text({"error": "x"}) == ("", "missing")
+
+
+def test_pilot_items_become_valid_gold_items(tmp_path: Path) -> None:
+    from tipeval.eval.dataset import parse_items
+    from tipeval.eval.pilot import pilot_gold_items
+
+    rows = [_row("p001", "a", "İKİ SAATTE BİR planlı şekilde pozisyon")]
+    questions = load_questions(_write(tmp_path, rows))
+    gold = resolve_gold(questions, CHUNKS)
+    items = pilot_gold_items(questions, gold)
+    assert items == [
+        {
+            "id": "p001",
+            "question": questions[0].question,
+            "gold_answer": "İKİ SAATTE BİR planlı şekilde pozisyon",
+            "supporting_chunk_ids": ["a#0000"],
+            "category": "factual",
+            "difficulty": "medium",
+            "source_ids": ["a"],
+            "reviewer": None,
+        }
+    ]
+    [parsed] = parse_items([json.dumps(i, ensure_ascii=False) for i in items])
+    assert parsed.supporting_chunk_ids == ("a#0000",)
+
+
+def test_pilot_items_need_gold_for_every_question(tmp_path: Path) -> None:
+    from tipeval.eval.pilot import pilot_gold_items
+
+    questions = load_questions(
+        _write(tmp_path, [_row("p001", "a", "iki saatte bir planlı şekilde")])
+    )
+    with pytest.raises(PilotError, match="p001"):
+        pilot_gold_items(questions, {})

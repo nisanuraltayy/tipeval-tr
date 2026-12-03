@@ -62,7 +62,7 @@ The first draft of this rule asked for a daily token limit of at least 1 million
 - **Speed:** both models answered in 0.5–1.2 s, so M7 (p95 ≤ 3 s) is within reach. A local 9B model on this laptop would not reach it.
 - **Limits in the response headers:** 1,000 requests per day and 8,000 tokens per minute.
 - **Throughput:** a question uses about 2,240 tokens, so generation runs at about 3.5 questions per minute and a 300-question pass takes about 90 minutes.
-- **Daily tokens:** if the daily limit is the 200,000 tokens third-party sources report, a 300-question run spreads over about four days. The response cache (ADR-0003) makes that safe, because a run resumes without repeating finished calls. The 60-question dev split (about 135,000 tokens) fits in one day.
+- **Daily tokens, confirmed 2026-12-03:** Groq's HTTP 429 reply states "tokens per day (TPD): Limit 200000" for `openai/gpt-oss-120b`. That is about 60 questions per day at about 3,300 tokens each. A 300-question run therefore spreads over about five days; the response cache (ADR-0003) makes that safe, because a run resumes without repeating finished calls. The 60-question dev split needs about 198,000 tokens, which is the whole daily budget with no margin. The PRD's comparison of seven configurations on the 240-question test set needs about 5.5 million generation tokens, or roughly 28 days of this budget (see "First eval baseline").
 - **When to switch:** move to the local route if Groq's daily limit cannot finish the dev split within one day, or if Groq stops answering on the free plan.
 
 A route counts as broken only if a smoke call shows it: no answer, or the API rejects the agreed parameters.
@@ -263,3 +263,43 @@ Method:
 - **Throughput:** Groq's free plan allows about 8,000 tokens per minute, and one question uses about 3,300 tokens. Sustained throughput is therefore about 2.4 questions per minute. More questions than that wait in the client rate limiter. This is a free-plan limit, not model latency.
 
 **Rate-limiter bug, found by this measurement and fixed.** The first run reported a generation p95 of about 27–28 s on both configs, with half of the calls waiting about 27 s. The client rate limiter estimated Turkish prompts at 2.5 characters per token, but Groq counted 3.3 (for example, 10,421 characters came to 3,142 tokens). The estimate was 42 % too high, so the limiter believed the per-minute budget was spent and waited for the window to clear. The estimate now uses 3.0 characters per token (`src/tipeval/llm/ratelimit.py`, with a test), and the table above comes from the re-run after the fix.
+
+**First eval baseline, 2026-12-03.**
+
+`tipeval eval run` was run with the models above on a stand-in dev split: the 40 pilot questions converted by `scripts/pilot_to_gold.py` into `data/pilot/eval/dev.jsonl`. The limitations of this set:
+- Each gold answer is the verbatim evidence span, not a hand-written reference answer.
+- Every item is `factual`, and nobody has reviewed the items.
+- Without human labels the judge is unvalidated (M6), so M3 and M4 are marked as such.
+- There are no out-of-scope questions, so M5 is not measured.
+
+Runs are in `runs/pilot-baseline/` (gitignored). The judge was `gemini-3.5-flash-lite`.
+
+| Row | Questions scored | M1 recall@5 | M2 MRR | M3 correctness | M4 unsupported claims | M7 p95 | Errors |
+|---|---|---|---|---|---|---|---|
+| A, LLM only | 40 | n/a | n/a | 0.738 [0.600, 0.875] | 1.000 (no sources) | 1.06 s | 0 (+2 judge) |
+| D, hybrid | 26 of 40 | 0.500 [0.308, 0.692] | 0.310 [0.174, 0.467] | 0.788 [0.635, 0.923] | 0.208 [0.109, 0.333] | 41.3 s | 14 (+1 judge) |
+| E, hybrid + reranker | not run | | | | | | |
+
+What happened:
+- **D was cut short by Groq's daily limit.** Earlier tests that day (smoke calls and two latency measurements) had used most of the 200,000 tokens. D's last 14 questions failed with HTTP 429 "tokens per day", and the questions before them waited in retries, which is what raised M7 to 41 s. The warm latency measured earlier the same day (p95 2.5 s) is the real figure.
+- **Run E was stopped.** It would have produced only errors until the daily window cleared.
+- **All four eval commands work with the real models:**
+  - `run`;
+  - `gate`, which failed as expected: M1, M2, M3 (0.788 against 0.800), M4, M7 and M9 are below target, and there are pipeline errors;
+  - `errors`, which grouped D's failures: 13 `passage_not_found`, 12 `unsupported_claim`, 2 `unnecessary_refusal`, 2 `wrong_answer_with_passage` and 14 `pipeline_error`;
+  - `diff A D`, which reported 20 questions improved, 16 regressed and 3 mixed.
+- **Retrieval agrees with the pilot.** D's recall@5 of 0.500 on 26 questions matches the pilot's hybrid recall@5 of 0.525 on 40. Retrieval, not generation, is the main gap: 13 of 26 answered questions never got their gold passage.
+- **Sources cut unsupported claims.** Going from A to D, the unsupported-claim rate falls from 1.000 to 0.208, while correctness moves within the intervals (0.738 to 0.788).
+
+**Consequence for the experiment plan.** Groq's free budget of about 60 questions per day is enough for development runs on the dev split. It is not enough for the PRD §8 comparison of seven configurations on the 240-question test set, which needs about 28 days of the budget. The "When to switch" rule in Decision 3 is reached for bulk runs. Three options were considered:
+1. Spread the test-set comparison over several weeks.
+2. Run bulk evaluations on the local route (Ollama `qwen3.5:9b` / `qwen3.5:4b`) and keep Groq for the demo and the dev split.
+3. Reduce the generation context (fewer or shorter passages), which lowers tokens per question.
+
+**Owner decision, 2026-12-03: option 1.** Generation stays on Groq's free plan and the bulk runs are spread over several weeks, within the daily budget. Options 2 and 3 stay available if the schedule slips.
+
+What follows from it:
+- Plan about 60 generated answers per day (about 180,000 of the 200,000 tokens, leaving room for smoke calls), and run nothing else on the Groq key on an eval day.
+- The response cache (ADR-0003) makes a cut-off run resumable: re-running the same config and split repeats only the questions that failed.
+- A resumed run mixes cached and fresh answers, so its M7 is not a latency measurement. Latency comes from the dedicated warm measurement above, or from a run made with `--no-cache` on a fresh day.
+- Next step: on 2026-12-04, after the daily window has cleared, finish D (14 questions) and run E (40 questions), about 180,000 tokens in total.
