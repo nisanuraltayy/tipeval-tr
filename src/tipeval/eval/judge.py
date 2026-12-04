@@ -173,6 +173,9 @@ class FaithfulnessVerdict:
     status: VerdictStatus
     claims: tuple[ClaimVerdict, ...] = ()
     error: str | None = None
+    recovered: bool = False
+    """True when the reply was not valid ``{"claims": [...]}`` JSON and the claims were
+    read one by one from it (see :func:`recover_claims`)."""
 
     @property
     def total_claims(self) -> int:
@@ -203,6 +206,7 @@ class FaithfulnessVerdict:
                 for c in self.claims
             ],
             "error": self.error,
+            "recovered": self.recovered,
         }
 
 
@@ -250,32 +254,68 @@ def parse_correctness(text: str) -> CorrectnessVerdict:
         return CorrectnessVerdict(status="judge_error", error=str(exc))
 
 
+def _claim_verdict(entry: object) -> ClaimVerdict:
+    if not isinstance(entry, dict):
+        raise JudgeOutputError(f"claim is not an object: {entry!r}")
+    claim = entry.get("claim")
+    supported = entry.get("supported")
+    if not isinstance(claim, str) or not isinstance(supported, bool):
+        raise JudgeOutputError(f"claim needs 'claim' (str) and 'supported' (bool): {entry}")
+    raw_passages = entry.get("passages") or []
+    if not isinstance(raw_passages, list):
+        raise JudgeOutputError(f"'passages' is not a list: {entry!r}")
+    passages = tuple(p for p in raw_passages if isinstance(p, int) and not isinstance(p, bool))
+    return ClaimVerdict(claim=claim, supported=supported, passages=passages)
+
+
+def recover_claims(text: str) -> tuple[ClaimVerdict, ...]:
+    """Read every complete claim object from a reply that is not valid JSON as a whole.
+
+    A claim object is a JSON object with a string ``claim`` and a boolean
+    ``supported``. Objects are read left to right and never overlap, so a claim
+    is counted once. Objects that are not complete claims are skipped.
+    """
+    decoder = json.JSONDecoder()
+    claims: list[ClaimVerdict] = []
+    position = 0
+    while (start := text.find("{", position)) != -1:
+        try:
+            obj, end = decoder.raw_decode(text, start)
+        except json.JSONDecodeError:
+            position = start + 1
+            continue
+        try:
+            claims.append(_claim_verdict(obj))
+        except JudgeOutputError:
+            position = start + 1
+            continue
+        position = end
+    return tuple(claims)
+
+
 def parse_faithfulness(text: str) -> FaithfulnessVerdict:
     """Parse a faithfulness reply ``{"claims": [{"claim", "supported", "passages"}]}``.
 
-    Never raises: malformed replies become a ``judge_error`` verdict.
+    When the reply has no ``claims`` list (broken JSON, or a bare claim object),
+    the claims are read one by one with :func:`recover_claims` and the verdict is
+    marked ``recovered``. Never raises: a reply without any complete claim
+    becomes a ``judge_error`` verdict.
     """
     try:
-        obj = extract_json_object(text)
+        try:
+            obj = extract_json_object(text)
+        except JudgeOutputError:
+            obj = {}
         raw_claims = obj.get("claims")
         if not isinstance(raw_claims, list):
+            recovered = recover_claims(text)
+            if recovered:
+                return FaithfulnessVerdict(status="judged", claims=recovered, recovered=True)
+            if not obj:
+                raise JudgeOutputError(f"no JSON object in judge reply: {text[:200]!r}")
             raise JudgeOutputError(f"'claims' missing or not a list: {obj!r}")
-        claims: list[ClaimVerdict] = []
-        for entry in raw_claims:
-            if not isinstance(entry, dict):
-                raise JudgeOutputError(f"claim is not an object: {entry!r}")
-            claim = entry.get("claim")
-            supported = entry.get("supported")
-            if not isinstance(claim, str) or not isinstance(supported, bool):
-                raise JudgeOutputError(f"claim needs 'claim' (str) and 'supported' (bool): {entry}")
-            raw_passages = entry.get("passages") or []
-            if not isinstance(raw_passages, list):
-                raise JudgeOutputError(f"'passages' is not a list: {entry!r}")
-            passages = tuple(
-                p for p in raw_passages if isinstance(p, int) and not isinstance(p, bool)
-            )
-            claims.append(ClaimVerdict(claim=claim, supported=supported, passages=passages))
-        return FaithfulnessVerdict(status="judged", claims=tuple(claims))
+        claims = tuple(_claim_verdict(entry) for entry in raw_claims)
+        return FaithfulnessVerdict(status="judged", claims=claims)
     except JudgeOutputError as exc:
         return FaithfulnessVerdict(status="judge_error", error=str(exc))
 

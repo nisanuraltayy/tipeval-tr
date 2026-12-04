@@ -72,6 +72,45 @@ def test_parse_faithfulness_counts_claims() -> None:
     assert parse_faithfulness('{"claims": []}').unsupported_rate == 0.0
 
 
+def test_parse_faithfulness_recovers_claims_from_broken_json() -> None:
+    # Shape seen from gemini-3.5-flash-lite on 2026-12-04: each claim object is
+    # followed by a stray `"passages": [...], "supported": ...}` fragment, so the
+    # reply as a whole is not valid JSON.
+    reply = (
+        '{"claims": [{"claim": "Maske yüze uygun seçilmeli", "supported": true, "passages": [2]},'
+        ' "passages": [2], "supported": true}, {"claim": "Cilt kuru tutulmalı",'
+        ' "supported": true, "passages": [3]}, "passages": [3], "supported": true},'
+        ' {"claim": "Pozisyon 2-3 saatte bir değiştirilmeli", "supported": false,'
+        ' "passages": []}]}'
+    )
+    verdict = parse_faithfulness(reply)
+    assert verdict.status == "judged"
+    assert verdict.recovered is True
+    assert [c.claim for c in verdict.claims] == [
+        "Maske yüze uygun seçilmeli",
+        "Cilt kuru tutulmalı",
+        "Pozisyon 2-3 saatte bir değiştirilmeli",
+    ]
+    assert [c.passages for c in verdict.claims] == [(2,), (3,), ()]
+    assert (verdict.total_claims, verdict.unsupported_claims) == (3, 1)
+    assert verdict.to_dict()["recovered"] is True
+
+
+def test_parse_faithfulness_recovers_a_bare_claim_object() -> None:
+    verdict = parse_faithfulness(
+        '{"claim": "Cilt kuru tutulmalı", "supported": true, "passages": [1]}'
+    )
+    assert verdict.status == "judged"
+    assert verdict.recovered is True
+    assert verdict.total_claims == 1
+
+
+def test_valid_faithfulness_reply_is_not_marked_recovered() -> None:
+    verdict = parse_faithfulness('{"claims": [{"claim": "x", "supported": true, "passages": [1]}]}')
+    assert verdict.recovered is False
+    assert verdict.to_dict()["recovered"] is False
+
+
 @pytest.mark.parametrize(
     "reply",
     [
