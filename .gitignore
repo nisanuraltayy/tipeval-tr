@@ -25,3 +25,10 @@ data/raw/*
 .DS_Store
 .idea/
 .vscode/
+
+# Dataset drafts hold verbatim source quotes; never committed (licence policy).
+data/dataset/drafts/
+
+# Pilot files with verbatim source quotes stay local (licence policy).
+data/pilot/questions.jsonl
+data/pilot/eval/

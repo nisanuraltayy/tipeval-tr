@@ -55,6 +55,10 @@ on; re-mark them when the chunking configuration changes.
 
 ## How the set is built
 
+The step-by-step writing rules, the draft format and the dev plan are in
+[AUTHORING.md](AUTHORING.md) and [dev-plan.md](dev-plan.md).
+
+
 1. Candidate questions are extracted from every document in the source
    inventory. An LLM drafts them; every question is then edited by hand.
 2. The gold answer and the supporting passages are marked by hand for each
