@@ -4,6 +4,8 @@
 
 **Not part of the gold set.** These questions are never copied into `data/dataset/` (dev or test). The gold set is written separately in weeks 4–5, so the model choice cannot leak into the numbers the project reports.
 
+**Local only.** `questions.jsonl` and the converted `eval/dev.jsonl` quote source text verbatim, so they are gitignored and never published. This follows the licence policy of the week-1 source research: only chunk ids and author-written text are published (most sources are CC BY-NC-ND). A fresh clone therefore has no pilot questions; the committed `results/` hold the scores only.
+
 ## Format
 
 One JSON object per line:
