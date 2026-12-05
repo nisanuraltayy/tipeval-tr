@@ -62,7 +62,7 @@ The first draft of this rule asked for a daily token limit of at least 1 million
 - **Speed:** both models answered in 0.5–1.2 s, so M7 (p95 ≤ 3 s) is within reach. A local 9B model on this laptop would not reach it.
 - **Limits in the response headers:** 1,000 requests per day and 8,000 tokens per minute.
 - **Throughput:** a question uses about 2,240 tokens, so generation runs at about 3.5 questions per minute and a 300-question pass takes about 90 minutes.
-- **Daily tokens, confirmed 2026-12-03:** Groq's HTTP 429 reply states "tokens per day (TPD): Limit 200000" for `openai/gpt-oss-120b`. That is about 60 questions per day at about 3,300 tokens each. A 300-question run therefore spreads over about five days; the response cache (ADR-0003) makes that safe, because a run resumes without repeating finished calls. The 60-question dev split needs about 198,000 tokens, which is the whole daily budget with no margin. The PRD's comparison of seven configurations on the 240-question test set needs about 5.5 million generation tokens, or roughly 28 days of this budget (see "First eval baseline").
+- **Daily tokens, confirmed 2026-12-03:** Groq's HTTP 429 reply states "tokens per day (TPD): Limit 200000" for `openai/gpt-oss-120b`. That is about 60 questions per day at about 3,300 tokens each. The window is rolling, not a daily reset: the 429 reply says "Please try again in 7m40s", and on 2026-12-04 the budget used on the evening of 2026-12-03 came back only on the evening of 2026-12-04, about 24 hours after it was spent. A 300-question run therefore spreads over about five days; the response cache (ADR-0003) makes that safe, because a run resumes without repeating finished calls. The 60-question dev split needs about 198,000 tokens, which is the whole daily budget with no margin. The PRD's comparison of seven configurations on the 240-question test set needs about 5.5 million generation tokens, or roughly 28 days of this budget (see "First eval baseline").
 - **When to switch:** move to the local route if Groq's daily limit cannot finish the dev split within one day, or if Groq stops answering on the free plan.
 
 A route counts as broken only if a smoke call shows it: no answer, or the API rejects the agreed parameters.
@@ -272,7 +272,7 @@ Method:
 - Without human labels the judge is unvalidated (M6), so M3 and M4 are marked as such.
 - There are no out-of-scope questions, so M5 is not measured.
 
-Runs are in `runs/pilot-baseline/` (gitignored). The judge was `gemini-3.5-flash-lite`.
+Runs are in `runs/pilot-baseline/` (gitignored). The judge was `gemini-3.5-flash-lite`. Since 2026-12-04 the stand-in split itself is gitignored too, because it quotes source text verbatim (see the licence policy of the week-1 source research). The final numbers are under "Final baseline, 2026-12-04" below; the table here is the cut-off first attempt.
 
 | Row | Questions scored | M1 recall@5 | M2 MRR | M3 correctness | M4 unsupported claims | M7 p95 | Errors |
 |---|---|---|---|---|---|---|---|
@@ -302,4 +302,26 @@ What follows from it:
 - Plan about 60 generated answers per day (about 180,000 of the 200,000 tokens, leaving room for smoke calls), and run nothing else on the Groq key on an eval day.
 - The response cache (ADR-0003) makes a cut-off run resumable: re-running the same config and split repeats only the questions that failed.
 - A resumed run mixes cached and fresh answers, so its M7 is not a latency measurement. Latency comes from the dedicated warm measurement above, or from a run made with `--no-cache` on a fresh day.
-- Next step: on 2026-12-04, after the daily window has cleared, finish D (14 questions) and run E (40 questions), about 180,000 tokens in total.
+- Next step: on 2026-12-04, after the daily window has cleared, finish D (14 questions) and run E (40 questions), about 180,000 tokens in total. Done; see below.
+
+**Final baseline, 2026-12-04.**
+
+D was finished at 09:38 in one attempt (14 questions). E needed seven attempts between 09:55 and 21:01, because the budget spent the evening before came back only gradually. A script repeated each attempt hourly; the response cache sent only the questions that had failed.
+
+**Judge fix before scoring.** Five judge replies were unparsable: two in A, one in D (p010) and two in E. In every case `gemini-3.5-flash-lite` wrote a valid list of claim objects but followed each object with a stray `"passages": [...], "supported": ...}` fragment, so the reply as a whole was not JSON. The parser now reads every complete claim object from such a reply and marks the verdict `recovered` in `run.json`. A reply with no complete claim is still a judge error. All three rows were then re-scored from the response cache with the API keys replaced by an invalid value, so no new model call was possible; every run finished with zero errors. Runs are in `runs/pilot-rescored/` (gitignored).
+
+| Row | M1 recall@5 | M2 MRR | M3 correctness | M4 unsupported claims | Over-refusal | Recovered judge replies |
+|---|---|---|---|---|---|---|
+| A, LLM only | n/a | n/a | 0.738 [0.600, 0.875] | 1.000 (no sources) | 0.000 | 2 |
+| D, hybrid | 0.475 [0.325, 0.625] | 0.293 [0.184, 0.417] | 0.762 [0.637, 0.875] | 0.188 [0.102, 0.290] | 0.100 [0.025, 0.200] | 1 |
+| E, hybrid + reranker | 0.575 [0.425, 0.725] | 0.454 [0.325, 0.600] | 0.950 [0.900, 0.988] | 0.115 [0.047, 0.197] | 0.000 | 2 |
+
+All 40 questions are scored in every row. M4 for D covers 36 questions, because its four refusals make no claims.
+
+What the numbers say:
+- **The reranker is the largest single gain so far.** From D to E, MRR rises from 0.293 to 0.454 and correctness from 0.762 to 0.950; the correctness intervals do not overlap. `diff D E`: 24 questions improved, 4 regressed, 2 mixed. The pilot predicted this direction (hybrid + reranker had the best MRR, 0.472).
+- **D refuses answerable questions; E does not.** D refused four answerable questions (p004, p008, p028, p029) and each counts as incorrect. With the reranker, E answered all four. For two of them (p004, p028) E's top 5 holds the gold passage and D's does not, which fits the reading that the model refuses when no relevant passage reaches the context; the other two were answered without the gold passage.
+- **Retrieval is still the main gap.** E misses the gold passage in its top 5 for 17 of 40 questions (`passage_not_found`), against M1's target of 0.85. Of those 17, the judge marked 13 correct and 4 partial: the model found the answer in another passage that says the same thing. That is why correctness (0.950) is far above recall@5 (0.575). The gold set (one quoted span per question) under-counts relevant passages, so M1 is a lower bound here.
+- **Unsupported claims fall but stay above target.** M4 goes from 1.000 (A) to 0.188 (D) to 0.115 (E), against a target of 0.05. E has 11 answers with at least one unsupported claim.
+- **Gate.** E passes M3, M7, M8, M9 and the error rows; it fails M1, M2 and M4. M3 and M4 stay "unvalidated" until the judge is checked against human labels (M6, week 7). M7 and M9 here come from cached calls and are not latency measurements; the warm measurement above (E p95 2.46 s) is the latency figure.
+- **Limits of this baseline.** It uses 40 pilot questions, all factual, with the verbatim evidence span as the gold answer and no review. The numbers show direction and size, not the values the project will report; those come from the 240-question test set.
