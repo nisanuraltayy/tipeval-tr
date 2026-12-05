@@ -89,8 +89,43 @@ def load_questions(path: Path = DEFAULT_PILOT_PATH) -> list[PilotQuestion]:
     return questions
 
 
-def _normalize(text: str) -> str:
+def normalize_text(text: str) -> str:
+    """Lower-case (Turkish rules) and collapse whitespace, for quote matching."""
     return _WHITESPACE.sub(" ", turkish_casefold(text)).strip()
+
+
+def resolve_quotes(
+    quotes: Sequence[tuple[str, str, str]], chunks: Sequence[Chunk]
+) -> tuple[dict[str, frozenset[str]], list[str]]:
+    """Find the chunks of a source that contain a verbatim quote.
+
+    Matching ignores case (Turkish rules) and whitespace, so line breaks from
+    PDF parsing do not matter. A quote that spans an overlap window matches
+    every chunk that contains it.
+
+    Args:
+        quotes: ``(key, source_id, quote)`` triples; keys must be unique.
+        chunks: Chunks of one index version.
+
+    Returns:
+        The matching chunk ids per key (keys with no match are left out) and
+        the keys with no match, in input order.
+    """
+    by_source: dict[str, list[tuple[str, str]]] = {}
+    for chunk in chunks:
+        by_source.setdefault(chunk.source_id, []).append(
+            (chunk.chunk_id, normalize_text(chunk.text))
+        )
+    found: dict[str, frozenset[str]] = {}
+    missing: list[str] = []
+    for key, source_id, quote in quotes:
+        needle = normalize_text(quote)
+        ids = frozenset(cid for cid, text in by_source.get(source_id, []) if needle in text)
+        if ids:
+            found[key] = ids
+        else:
+            missing.append(key)
+    return found, missing
 
 
 def resolve_gold(
@@ -98,28 +133,13 @@ def resolve_gold(
 ) -> dict[str, frozenset[str]]:
     """Map each question to the chunks of its source that contain its evidence.
 
-    Matching ignores case (Turkish rules) and whitespace, so line breaks from
-    PDF parsing do not matter. A quote that spans an overlap window matches
-    every chunk that contains it.
+    See :func:`resolve_quotes` for the matching rules.
 
     Raises:
         PilotError: When any question's evidence is found in no chunk; the
             message lists every such question.
     """
-    by_source: dict[str, list[tuple[str, str]]] = {}
-    for chunk in chunks:
-        by_source.setdefault(chunk.source_id, []).append((chunk.chunk_id, _normalize(chunk.text)))
-    gold: dict[str, frozenset[str]] = {}
-    missing: list[str] = []
-    for question in questions:
-        needle = _normalize(question.evidence)
-        ids = frozenset(
-            cid for cid, text in by_source.get(question.source_id, []) if needle in text
-        )
-        if ids:
-            gold[question.id] = ids
-        else:
-            missing.append(question.id)
+    gold, missing = resolve_quotes([(q.id, q.source_id, q.evidence) for q in questions], chunks)
     if missing:
         raise PilotError(f"evidence not found in any chunk of its source: {', '.join(missing)}")
     return gold

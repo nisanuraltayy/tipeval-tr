@@ -50,10 +50,21 @@ One JSON object per line:
 | `evidence` | One object per supporting passage: the source id and a verbatim quote of **at least 5 words** from it. Empty only for `out_of_scope`. |
 | `notes` | Free text for yourself, e.g. why an item is hard. Not published. |
 
-A converter (to be written in week 4, reusing `resolve_gold` from the pilot)
-turns each quote into `supporting_chunk_ids` and `source_ids`, drops `quote`,
-`topic` and `notes`, and writes `dev.jsonl`. A quote that matches no chunk stops
-the converter, so a mistyped quote cannot slip through.
+An optional `reviewer` field (string or `null`) is passed through to the gold
+record once the expert has checked the item.
+
+The converter turns each quote into `supporting_chunk_ids` and `source_ids`,
+drops `evidence`, `topic` and `notes`, and writes `dev.jsonl`:
+
+```bash
+uv run python scripts/drafts_to_gold.py --split dev        # add --strict to fail on warnings
+```
+
+It matches quotes the same way as the pilot (`resolve_quotes`: case and
+whitespace do not matter). A quote that matches no chunk of its source stops the
+converter and nothing is written, so a mistyped quote cannot slip through; the
+message names every such quote as `<id> evidence <n>`. A question or gold answer
+that contains a quote verbatim produces a warning.
 
 ## Questions
 
@@ -152,8 +163,8 @@ Use these labels (the same as the pilot): `positioning`, `skin_care`,
 - [ ] Every non-`out_of_scope` item has at least one evidence quote of 5+ words.
 - [ ] Every `synthesis` item has at least two evidence quotes.
 - [ ] The counts are 36 / 9 / 9 / 6.
-- [ ] The converter ran without errors and `tipeval eval run --split dev` loads
-      the file.
+- [ ] `scripts/drafts_to_gold.py --strict` ran without errors or warnings, and
+      `tipeval eval run --split dev` loads the file.
 - [ ] 12 of the 60 items (20%, in proportion: 7 factual, 2 synthesis,
       2 out of scope, 1 false premise) are marked for the expert review
       (PRD §7 step 3).
